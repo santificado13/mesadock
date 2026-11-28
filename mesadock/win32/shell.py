@@ -13,6 +13,7 @@ import ctypes.wintypes as wintypes
 import io
 import os
 import subprocess
+import time
 from pathlib import Path
 
 from . import is_windows
@@ -289,15 +290,55 @@ def reveal(path: str | Path) -> bool:
     return False
 
 
+#: Seconds during which a second request to open the same path is ignored, so a
+#: double click (or an impatient second click) does not start a program twice.
+LAUNCH_GUARD_SECONDS = 3.0
+_recent_launches: dict[str, float] = {}
+
+
+def _recently_launched(path: str) -> bool:
+    """True if ``path`` was opened less than LAUNCH_GUARD_SECONDS ago; records it otherwise."""
+    key = os.path.normcase(str(path))
+    now = time.monotonic()
+    last = _recent_launches.get(key)
+    if last is not None and now - last < LAUNCH_GUARD_SECONDS:
+        return True
+    _recent_launches[key] = now
+    return False
+
+
+def _launch_via_explorer(path: str) -> bool:
+    """Hand ``path`` to the running Windows shell instead of starting it ourselves.
+
+    ``explorer.exe <path>`` passes the request to the desktop's Explorer, which
+    opens it with the user's normal token. A program started with os.startfile
+    would instead inherit MesaDock's own token, so if MesaDock was itself started
+    from a restricted environment (a sandboxed terminal, for instance) every app
+    it opened lost write access too. Explorer reads commas as switch separators,
+    so such paths fall back to os.startfile.
+    """
+    if not is_windows() or "," in path:
+        return False
+    explorer = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "explorer.exe"
+    if not explorer.exists():
+        return False
+    try:
+        subprocess.Popen([str(explorer), path], close_fds=True)
+        return True
+    except OSError:
+        return False
+
+
 def launch(path: str, args: str = "") -> bool:
     """Open a file, folder, shortcut or url with its default handler."""
+    if not is_url(path) and not Path(path).exists():
+        return False
+    if _recently_launched(path):
+        return True  # already opening; a second copy is never what the click meant
     try:
-        if is_url(path):
-            os.startfile(path)  # type: ignore[attr-defined]
-        elif Path(path).exists():
-            os.startfile(str(path))  # type: ignore[attr-defined]
-        else:
-            return False
+        if _launch_via_explorer(str(path)):
+            return True
+        os.startfile(str(path))  # type: ignore[attr-defined]
         return True
     except (OSError, AttributeError):
         try:

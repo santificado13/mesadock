@@ -475,3 +475,21 @@ def test_ico_files_are_read_at_full_size(tmp_path, home):
     rendered = ImageCache(cache_dir=tmp_path / "cache")._render(str(source), 64)
     assert rendered.size == (64, 64)
     assert rendered.getpixel((32, 32))[:3] == (30, 120, 220)
+
+
+def test_launch_ignores_a_second_click_on_the_same_item(tmp_path, monkeypatch):
+    """A double click must not start the program twice (two servers on one port)."""
+    from mesadock.win32 import shell as shell_mod
+
+    target = tmp_path / "Iniciar.bat"
+    target.write_text("@echo off\n", encoding="utf-8")
+    opened = []
+    monkeypatch.setattr(shell_mod, "_recent_launches", {})
+    monkeypatch.setattr(shell_mod, "_launch_via_explorer", lambda p: opened.append(p) or True)
+    assert shell_mod.launch(str(target))
+    assert shell_mod.launch(str(target))  # second click: reported ok, not opened again
+    assert opened == [str(target)]
+    shell_mod._recent_launches.clear()
+    assert shell_mod.launch(str(target))
+    assert len(opened) == 2
+    assert not shell_mod.launch(str(tmp_path / "missing.bat"))
