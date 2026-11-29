@@ -485,7 +485,7 @@ def test_launch_ignores_a_second_click_on_the_same_item(tmp_path, monkeypatch):
     target.write_text("@echo off\n", encoding="utf-8")
     opened = []
     monkeypatch.setattr(shell_mod, "_recent_launches", {})
-    monkeypatch.setattr(shell_mod, "_launch_via_explorer", lambda p: opened.append(p) or True)
+    monkeypatch.setattr(shell_mod.os, "startfile", lambda p, *a: opened.append(p), raising=False)
     assert shell_mod.launch(str(target))
     assert shell_mod.launch(str(target))  # second click: reported ok, not opened again
     assert opened == [str(target)]

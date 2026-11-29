@@ -307,37 +307,20 @@ def _recently_launched(path: str) -> bool:
     return False
 
 
-def _launch_via_explorer(path: str) -> bool:
-    """Hand ``path`` to the running Windows shell instead of starting it ourselves.
-
-    ``explorer.exe <path>`` passes the request to the desktop's Explorer, which
-    opens it with the user's normal token. A program started with os.startfile
-    would instead inherit MesaDock's own token, so if MesaDock was itself started
-    from a restricted environment (a sandboxed terminal, for instance) every app
-    it opened lost write access too. Explorer reads commas as switch separators,
-    so such paths fall back to os.startfile.
-    """
-    if not is_windows() or "," in path:
-        return False
-    explorer = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "explorer.exe"
-    if not explorer.exists():
-        return False
-    try:
-        subprocess.Popen([str(explorer), path], close_fds=True)
-        return True
-    except OSError:
-        return False
-
-
 def launch(path: str, args: str = "") -> bool:
-    """Open a file, folder, shortcut or url with its default handler."""
+    """Open a file, folder, shortcut or url with its default handler.
+
+    What is opened inherits MesaDock's integrity level. If MesaDock.exe sits in
+    a folder labelled Low integrity, it runs at Low and so does everything it
+    opens (no write access to the user's files); install it outside such folders.
+    Handing the path to explorer.exe does not help there: a Low explorer.exe
+    cannot reach the desktop's Explorer and silently opens nothing.
+    """
     if not is_url(path) and not Path(path).exists():
         return False
     if _recently_launched(path):
         return True  # already opening; a second copy is never what the click meant
     try:
-        if _launch_via_explorer(str(path)):
-            return True
         os.startfile(str(path))  # type: ignore[attr-defined]
         return True
     except (OSError, AttributeError):
