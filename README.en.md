@@ -55,11 +55,13 @@ Built with Python, Tkinter and Pillow. No account, no telemetry, and no cloud: e
 ### Download the ready-made program (recommended)
 
 1. Download the `MesaDock-<version>.zip` from the [Releases](https://github.com/santificado13/mesadock/releases/latest) page.
-2. Extract and run `MesaDock.exe`. Python is not needed.
+2. Extract the whole `MesaDock` folder and run the `MesaDock.exe` inside it. Python is not needed.
+
+> Keep the `MesaDock` folder together: `MesaDock.exe` loads the files in its `_internal` subfolder. Moving the exe alone will not work.
 
 On first run Windows may show **"Windows protected your PC"**, because the exe is not digitally signed yet. Click **More info** and then **Run anyway**.
 
-To update, replace `MesaDock.exe` with the new one: your docks and shortcuts are kept.
+To update, replace the whole `MesaDock` folder with the new one: your docks and shortcuts are kept.
 
 ### Run from source
 
@@ -76,7 +78,9 @@ python -m mesadock
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The script creates an isolated Python environment (`.venv-build`), runs the tests and then generates `dist\MesaDock.exe` and `dist\MesaDock-<version>.zip`.
+The script creates an isolated Python environment (`.venv-build`), runs the tests and then generates the `dist\MesaDock\` folder (with `MesaDock.exe` and `_internal\`) plus `dist\MesaDock-<version>.zip`.
+
+The build is **onedir** on purpose: a `--onefile` exe unpacks itself into `%TEMP%` on every launch, and when Windows blocks that folder the program dies before opening with *"Could not create temporary directory!"*. The folder build never touches `%TEMP%` and starts faster too.
 
 ## Requirements
 

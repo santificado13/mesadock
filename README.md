@@ -55,11 +55,13 @@ Feito em Python com Tkinter e Pillow. Sem conta, sem telemetria e sem nuvem: tud
 ### Baixar o programa pronto (recomendado)
 
 1. Baixe o `MesaDock-<versão>.zip` na página de [Releases](https://github.com/santificado13/mesadock/releases/latest).
-2. Extraia e rode o `MesaDock.exe`. Não precisa instalar o Python.
+2. Extraia a pasta `MesaDock` inteira e rode o `MesaDock.exe` que está dentro dela. Não precisa instalar o Python.
+
+> Mantenha a pasta `MesaDock` unida: o `MesaDock.exe` usa os arquivos da subpasta `_internal`. Se mover só o exe, ele não abre.
 
 Na primeira execução o Windows pode mostrar **"O Windows protegeu o computador"**, porque o exe ainda não é assinado digitalmente. Clique em **Mais informações** e depois em **Executar assim mesmo**.
 
-Para atualizar, troque o `MesaDock.exe` pelo novo: as docks e os atalhos continuam.
+Para atualizar, substitua a pasta `MesaDock` inteira pela nova: as docks e os atalhos continuam.
 
 ### Rodar a partir do código
 
@@ -76,7 +78,9 @@ python -m mesadock
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-O script cria um ambiente Python isolado (`.venv-build`), roda os testes e só então gera `dist\MesaDock.exe` e `dist\MesaDock-<versão>.zip`.
+O script cria um ambiente Python isolado (`.venv-build`), roda os testes e só então gera a pasta `dist\MesaDock\` (com `MesaDock.exe` e `_internal\`) e `dist\MesaDock-<versão>.zip`.
+
+O build é **onedir** de propósito: um exe `--onefile` se descompacta em `%TEMP%` a cada abertura, e quando o Windows bloqueia essa pasta o programa morre antes de abrir com o erro *"Could not create temporary directory!"*. A versão em pasta não usa o `%TEMP%` e ainda inicia mais rápido.
 
 ## Requisitos
 

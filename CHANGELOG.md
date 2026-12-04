@@ -6,6 +6,8 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
 
 ## [Não lançado]
 
+## [1.2.1] - 2026-12-04
+
 ### Alterado
 - Documentação refeita: README principal em português e `README.en.md` em inglês,
   com fotos novas geradas com dados de exemplo (`docs/screens/pt` e `docs/screens/en`).
@@ -14,6 +16,28 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
 - O zip da versão leva os dois READMEs.
 
 ### Corrigido
+- Um duplo clique (ou um segundo clique impaciente) num item abria o programa duas
+  vezes, por exemplo dois servidores na mesma porta. Um novo pedido para abrir o
+  mesmo item em menos de 3 segundos agora é ignorado.
+- A última mudança feita logo antes de desligar ou reiniciar o Windows podia se
+  perder: o salvamento ficava numa fila que o Windows não esperava. Agora o
+  MesaDock salva na hora quando o Windows avisa que a sessão vai terminar.
+- Um erro inesperado parava para sempre, sem aviso, o abrir dos painéis ao passar
+  o mouse ou o reposicionar das docks quando a tela muda. Agora o erro vai para o
+  log e o MesaDock continua.
+- O ícone da bandeja sumia de vez quando o Explorer reiniciava; agora volta sozinho.
+  Ao fechar o MesaDock o ícone sai da bandeja, sem ficar um ícone "fantasma".
+- O cache de ícones crescia sem limite em uso de vários dias; as cópias grandes
+  agora ficam limitadas às mais recentes.
+- Avisos como "1 item adicionado" iam para o log sem data; agora são linhas
+  normais do log.
+- O `MesaDock.exe` não abria em máquinas onde o Windows bloqueia a pasta
+  `%TEMP%`: aparecia a caixa "Error — Could not create temporary directory!",
+  que é do bootloader do PyInstaller, antes de qualquer código do programa rodar
+  (e por isso nada era gravado no log). O build passou de `--onefile` para
+  `--onedir`: o app não se descompacta mais no `%TEMP%` a cada abertura e também
+  inicia mais rápido. O pacote agora é a pasta `dist\MesaDock\` (com `_internal\`),
+  e o zip leva essa pasta. Quem atualiza precisa substituir a pasta inteira.
 - As docks eram puxadas para a grade de ícones do Windows (76x96), menor que uma
   dock grande: ficavam sobrepostas ou longe demais. Agora o alinhamento é fino
   (12 px), pelo centro do ícone, e pode ser desligado nas Configurações.
@@ -122,6 +146,7 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
 
 - Primeira versão pública.
 
-[Não lançado]: https://github.com/santificado13/mesadock/compare/v1.2.0...HEAD
+[Não lançado]: https://github.com/santificado13/mesadock/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/santificado13/mesadock/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/santificado13/mesadock/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/santificado13/mesadock/compare/v1.0.0...v1.1.0
