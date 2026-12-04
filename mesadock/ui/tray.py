@@ -189,6 +189,7 @@ class TrayIcon:
         self._error: str | None = None
         self._pump_job: str | None = None
         self._wndproc_ref = None  # keep callback alive
+        self._taskbar_created = 0  # broadcast when Explorer (re)starts
         self.hotkey_registered = False
         self.hotkeys: set[int] = set()
 
@@ -225,6 +226,7 @@ class TrayIcon:
                     pass
             self.hotkeys.clear()
             self.hotkey_registered = False
+            self._remove_icon()  # else a ghost icon stays until hovered
             try:
                 ctypes.windll.user32.DestroyWindow(self._hwnd)
             except (AttributeError, OSError):
@@ -288,6 +290,12 @@ class TrayIcon:
         data = _build_notify_icon_data(self.icon_path, self._hwnd)
         if not ctypes.windll.shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(data)):
             raise RuntimeError("Shell_NotifyIcon(NIM_ADD) refused")
+        try:
+            user32.RegisterWindowMessageW.argtypes = [wintypes.LPCWSTR]
+            user32.RegisterWindowMessageW.restype = wintypes.UINT
+            self._taskbar_created = int(user32.RegisterWindowMessageW("TaskbarCreated"))
+        except (AttributeError, OSError):
+            self._taskbar_created = 0
         self._running = True
         # Registration fails when another program already owns a combination;
         # the tray menu offers the same actions, so that is only logged.
@@ -336,14 +344,21 @@ class TrayIcon:
             if msg == WM_SHOW_MANAGER:
                 self._call_in_tk(self.app.open_manager)
                 return 0
+            if self._taskbar_created and msg == self._taskbar_created:
+                self._readd_icon()
+                return 0
             if msg == 0x0011:  # WM_QUERYENDSESSION
+                # This runs on the Tk thread (the pump is a Tk after() job), so
+                # saving here is safe; queueing it lost the last change when
+                # Windows ended the process before the queue was drained.
                 import logging
                 logging.getLogger("mesadock").info("Windows is ending the session (logoff, restart or shutdown)")
-                self._call_in_tk(self.app.save)
+                self._save_for_shutdown()
                 return 1
             if msg == 0x0016 and wparam:  # WM_ENDSESSION, session really ends
                 import logging
                 logging.getLogger("mesadock").info("Session ended by Windows; MesaDock closes with it")
+                self._save_for_shutdown()
                 return 0
             if msg == 0x0010:  # WM_CLOSE
                 ctypes.windll.user32.DestroyWindow(hwnd)
@@ -354,6 +369,30 @@ class TrayIcon:
         except Exception:
             pass
         return _def_window_proc(hwnd, msg, wparam, lparam)
+
+    def _save_for_shutdown(self) -> None:
+        import logging
+
+        try:
+            self.app.save_now()
+        except Exception:
+            logging.getLogger("mesadock").exception("save on shutdown failed")
+        for handler in logging.getLogger().handlers:
+            try:
+                handler.flush()
+            except Exception:
+                pass
+
+    def _readd_icon(self) -> None:
+        """Explorer restarted and forgot every tray icon: add ours again."""
+        import logging
+
+        try:
+            data = _build_notify_icon_data(self.icon_path, self._hwnd)
+            ctypes.windll.shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(data))
+            logging.getLogger("mesadock").info("Explorer restarted; tray icon added again")
+        except (AttributeError, OSError):
+            pass
 
     def _call_in_tk(self, callback) -> None:
         try:

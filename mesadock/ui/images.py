@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import tkinter as tk
+from collections import OrderedDict
 from pathlib import Path
 
 from PIL import Image, ImageTk
@@ -11,13 +12,18 @@ from ..core import paths as core_paths
 from ..core import icons as icon_art
 from ..win32 import shell
 
+PILLOW_CACHE_MAX = 256  # Pillow copies kept in memory (~64 MB at the 256 px worst case)
+
 
 class ImageCache:
     """Keeps PhotoImage objects alive and avoids re-extracting the same icon."""
 
     def __init__(self, cache_dir: Path | None = None) -> None:
         self._images: dict[str, ImageTk.PhotoImage] = {}
-        self._pillow: dict[str, Image.Image] = {}
+        # Pillow copies (up to 256 px RGBA, ~256 KB each) are only needed to
+        # composite tiles, so they are kept in a bounded LRU; the PhotoImages
+        # stay, since dropping one still drawn on a canvas would blank it.
+        self._pillow: OrderedDict[str, Image.Image] = OrderedDict()
         self._cache_dir = cache_dir or core_paths.icons_cache_dir()
         self._cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -42,12 +48,25 @@ class ImageCache:
         image = self._paste_image(source, size, key)
         photo = ImageTk.PhotoImage(image)
         self._images[key] = photo
-        self._pillow[key] = image
+        self._remember_pillow(key, image)
         return photo
+
+    def _remember_pillow(self, key: str, image: Image.Image) -> None:
+        self._pillow[key] = image
+        self._pillow.move_to_end(key)
+        while len(self._pillow) > PILLOW_CACHE_MAX:
+            self._pillow.popitem(last=False)
 
     def pillow(self, source: str, size: int = 64) -> Image.Image:
         self.photo(source, size)
-        return self._pillow[self._key(source, size)]
+        key = self._key(source, size)
+        image = self._pillow.get(key)
+        if image is None:  # evicted from the LRU: rebuild from the disk cache
+            image = self._paste_image(source, size, key)
+            self._remember_pillow(key, image)
+        else:
+            self._pillow.move_to_end(key)
+        return image
 
     def _paste_image(self, source: str, size: int, key: str) -> Image.Image:
         disk = self._disk_path(key)

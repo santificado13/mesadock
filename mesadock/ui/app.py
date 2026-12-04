@@ -136,6 +136,8 @@ class MesaDockApp:
         if not (self.store.settings.start_minimized if minimized is None else minimized):
             self.open_manager()
         self.root.protocol("WM_DELETE_WINDOW", lambda: self.quit("main window closed"))
+        # Tk turns WM_QUERYENDSESSION into WM_SAVE_YOURSELF on its own windows.
+        self.root.protocol("WM_SAVE_YOURSELF", self.save_now)
         self.root.bind_all("<Control-Shift-M>", lambda _e: self.open_manager())
         self.root.bind_all("<Control-Shift-D>", lambda _e: self.add_dock(tr("New dock"), "grid"))
         # Escape has to reach the app level, not just the panel widget: with a ring
@@ -159,6 +161,8 @@ class MesaDockApp:
                 self.open_manager()
         except OSError:
             pass
+        except Exception:
+            logging.getLogger("mesadock").exception("show watcher failed; it keeps running")
         if self._running:
             self.root.after(700, self.start_show_watcher)
 
@@ -189,15 +193,21 @@ class MesaDockApp:
 
     def watch_monitors(self) -> None:
         """Re-place docks when displays change (DPI, resolution, unplug)."""
-        signature = self._monitor_signature()
-        if signature != getattr(self, "_monitor_signature_value", None):
-            first_run = getattr(self, "_monitor_signature_value", None) is None
-            self._monitor_signature_value = signature
-            self.monitors(refresh=True)
-            if not first_run:
-                for dock in self.docks.values():
-                    dock._place_on_desktop()
-                    dock.refresh()
+        try:
+            signature = self._monitor_signature()
+            if signature != getattr(self, "_monitor_signature_value", None):
+                first_run = getattr(self, "_monitor_signature_value", None) is None
+                self._monitor_signature_value = signature
+                self.monitors(refresh=True)
+                if not first_run:
+                    for dock in list(self.docks.values()):
+                        try:
+                            dock._place_on_desktop()
+                            dock.refresh()
+                        except Exception:
+                            logging.getLogger("mesadock").exception("could not re-place a dock")
+        except Exception:
+            logging.getLogger("mesadock").exception("monitor watcher failed; it keeps running")
         if self._running:
             self.root.after(4000, self.watch_monitors)
 
@@ -257,6 +267,17 @@ class MesaDockApp:
             except tk.TclError:
                 pass
         self._save_job = self.root.after(800, self.save)
+
+    def save_now(self) -> None:
+        """Save at once, dropping the delayed save: Windows may end the process
+        right after logoff/shutdown is announced, before any after() job runs."""
+        job = getattr(self, "_save_job", None)
+        if job:
+            try:
+                self.root.after_cancel(job)
+            except tk.TclError:
+                pass
+        self.save()
 
     def save(self) -> None:
         self._save_job = None
@@ -1059,13 +1080,22 @@ class MesaDockApp:
             self._pointer_job = self.root.after(70, self._poll_pointer)
 
     def _poll_pointer(self) -> None:
+        """Hover loop. An error in one pass is logged and the loop goes on;
+        before, a single exception stopped panels opening on hover for good."""
         self._pointer_job = None
         if not self._running:
             return
         try:
-            x, y = self.root.winfo_pointerxy()
+            self._poll_pointer_once()
         except tk.TclError:
-            return
+            pass  # pointer unavailable (lock screen, session switch): try again
+        except Exception:
+            logging.getLogger("mesadock").exception("pointer watcher failed; it keeps running")
+        if self._running and self._pointer_job is None:
+            self._pointer_job = self.root.after(70, self._poll_pointer)
+
+    def _poll_pointer_once(self) -> None:
+        x, y = self.root.winfo_pointerxy()
         self._last_pointer = (x, y)
         self._watch_desktop_double_click(x, y)
         over_dock = next((d for d in self.docks.values() if d.contains_point(x, y)), None)
@@ -1082,7 +1112,6 @@ class MesaDockApp:
         elif self.panels and over_panel is None and over_dock is None:
             # Click mode closes when the pointer leaves both the panel and its dock
             self._schedule_close()
-        self._pointer_job = self.root.after(70, self._poll_pointer)
     def _schedule_open(self, folder: DockFolder) -> None:
         if self._open_timer is not None:
             return
@@ -1426,7 +1455,8 @@ class MesaDockApp:
                     return
             except Exception:
                 pass
-        print(("[error] " if error else "") + message)
+        log = logging.getLogger("mesadock")
+        (log.warning if error else log.info)("notice: %s", message)
 
     # -- profiles ----------------------------------------------------------
     def switch_profile(self, index: int) -> None:
