@@ -9,6 +9,8 @@ venv/
 
 # Tooling
 .pytest_cache/
+.pytest-of-*/
+pytest-of-*/
 .mypy_cache/
 .ruff_cache/
 

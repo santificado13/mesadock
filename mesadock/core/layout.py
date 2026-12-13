@@ -323,6 +323,54 @@ def clamp_to_monitor(rect: Rect, monitor: Rect, margin: int = 4) -> tuple[int, i
     return int(x), int(y)
 
 
+# -- docks saved on a display that is gone ------------------------------------
+# Margin from the monitor edge and gap between tiles when a dock is recovered:
+# one tidy row, labels included, without the dock touching the taskbar.
+RECOVER_MARGIN = 24
+RECOVER_GAP = 40
+
+
+def tile_size(icon: float, scale: float = 1.0, pad: int = 16) -> int:
+    """Side of a square dock tile, DPI included (the UI adds its own padding)."""
+    factor = scale if scale and scale > 0 else 1.0
+    return int(max(48, min(160, round(icon * factor)))) + int(pad)
+
+
+def dock_span(icon: float, name_width: int = 0, scale: float = 1.0, pad: int = 16) -> int:
+    """Width the dock window really takes: the tile, or its label when wider.
+
+    One formula for the app and the CLI. Using the tile alone put a long name
+    over the neighbouring dock; the labels are drawn inside the window, which
+    grows up to 2.8 tiles.
+    """
+    tile = tile_size(icon, scale, pad)
+    if name_width <= 0:
+        return tile
+    return int(min(max(tile, int(name_width) + 22), tile * 2.8))
+
+
+def grid_positions(work: Rect, count: int, tile: int) -> list[tuple[int, int]]:
+    """A tidy, non-overlapping spot for each dock on one monitor's work area.
+
+    Used when the saved position points at a display that is gone: the dock goes
+    back to the primary screen, left to right along the top and then a new row,
+    always inside the work area. App and CLI share this so both recover the
+    docks to exactly the same place.
+    """
+    if count <= 0:
+        return []
+    step = max(1, int(tile)) + RECOVER_GAP
+    left, top, width, _height = work
+    per_row = max(1, (width - 2 * RECOVER_MARGIN) // step)
+    positions: list[tuple[int, int]] = []
+    for index in range(count):
+        x = left + RECOVER_MARGIN + (index % per_row) * step
+        y = top + RECOVER_MARGIN + (index // per_row) * step
+        x, y = clamp_to_monitor((x, y, int(tile), int(tile)), work, margin=RECOVER_MARGIN)
+        positions.append((int(x), int(y)))
+    return positions
+
+
 def contains(rect: Rect, x: int, y: int) -> bool:
     left, top, width, height = rect
     return left <= x < left + width and top <= y < top + height

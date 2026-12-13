@@ -17,6 +17,7 @@ from ..core import paths
 from ..core import portal as portal_mod
 from ..core import rules as rules_mod
 from ..core.i18n import set_lang, tr
+from ..core.ipc import REQUEST_MAX_AGE
 from ..core.models import DockFolder, DockItem
 from ..core.store import Store
 from ..win32 import desktop, monitors, shell
@@ -148,23 +149,47 @@ class MesaDockApp:
             shell.set_autostart(self.store.settings.auto_start)
 
     def start_show_watcher(self) -> None:
-        """Open the Manager when another launch asks this instance to show it.
+        """Run requests dropped by another process (GUI-less handshake).
 
-        The tray window already receives the message; this file check is the
-        fallback for when the shell has no tray (Explorer restarting, lock
-        screen) and covers a second launch from a different session.
+        The tray window already receives the posted messages; this file check is
+        the fallback for when the shell has no tray (Explorer restarting, lock
+        screen) and covers a launch from a different session. It serves the
+        second launch (show the Manager), ``mesadock quit`` and
+        ``mesadock reset-positions``.
         """
         try:
             request = paths.show_request_file()
             if request.exists():
                 request.unlink()
                 self.open_manager()
+            if paths.quit_request_file().exists():
+                request = paths.quit_request_file()
+                if self._fresh_request(request):
+                    request.unlink()
+                    logging.getLogger("mesadock").info("Quit requested by the CLI (file handshake)")
+                    self.quit("CLI request file")
+                    return
+                request.unlink()
+            if paths.reset_request_file().exists():
+                request = paths.reset_request_file()
+                if self._fresh_request(request):
+                    request.unlink()
+                    self.reset_dock_positions()
+                else:
+                    request.unlink()
         except OSError:
             pass
         except Exception:
             logging.getLogger("mesadock").exception("show watcher failed; it keeps running")
         if self._running:
             self.root.after(700, self.start_show_watcher)
+
+    def _fresh_request(self, path) -> bool:
+        """True while a handshake file is recent enough to be meant for us."""
+        try:
+            return time.time() - path.stat().st_mtime <= REQUEST_MAX_AGE
+        except OSError:
+            return False
 
     def start_tray(self) -> None:
         """Add the tray icon when the shell accepts one."""
@@ -307,6 +332,37 @@ class MesaDockApp:
             else:
                 dock.folder = folder
                 dock.refresh()
+
+    def reset_dock_positions(self) -> int:
+        """Put every dock back on the primary screen, in one tidy row.
+
+        Manual version of the automatic recovery in DockWindow.position(): the
+        Manager button and ``mesadock reset-positions`` use it when a dock was
+        saved on a display that is no longer connected.
+        """
+        folders = list(self.store.folders)
+        if not folders:
+            return 0
+        from .measure import folder_span
+
+        monitor = self.primary_monitor()
+        # The same span the CLI uses: the dock window is as wide as its label.
+        span = max(folder_span(folder, self.store.settings.icon_size, monitor) for folder in folders)
+        spots = layout_mod.grid_positions(monitor.work, len(folders), span)
+        moved = 0
+        for folder, (x, y) in zip(folders, spots):
+            # Every stored dock gets its spot, even one whose window is missing,
+            # so the indexes never drift between the app and the CLI.
+            folder.position = (int(x), int(y))
+            dock = self.docks.get(folder.id)
+            if dock is not None:
+                dock.place_at(x, y)
+                moved += 1
+        self.touch()
+        if moved:
+            self.notify(tr("Docks put back on the primary screen"))
+        logging.getLogger("mesadock").info("docks put back on the primary screen (%s)", moved)
+        return moved
 
     def prompt_new_dock(self) -> DockFolder | None:
         """Ask for a name, then create the dock (used by the tray menu)."""

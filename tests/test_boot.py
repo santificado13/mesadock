@@ -106,3 +106,21 @@ def test_hover_events_are_debug_only(home, monkeypatch):
         for handler in logging.getLogger().handlers[:]:
             handler.close()
             logging.getLogger().removeHandler(handler)
+
+
+def test_new_maintenance_commands_are_routed_to_the_cli():
+    from mesadock.__main__ import CLI_COMMANDS
+
+    assert {"quit", "restart", "reset-positions"} <= set(CLI_COMMANDS)
+
+
+def test_leftover_quit_files_never_close_the_new_instance(home):
+    """`mesadock restart` writes a quit file and launches right away: the new
+    instance must start clean instead of obeying the file it inherited."""
+    paths.quit_request_file().write_text("pid 1", encoding="utf-8")
+    paths.reset_request_file().write_text("pid 1", encoding="utf-8")
+
+    app_boot.drop_request_files()
+
+    assert not paths.quit_request_file().exists()
+    assert not paths.reset_request_file().exists()

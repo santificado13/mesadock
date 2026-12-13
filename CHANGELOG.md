@@ -6,11 +6,28 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
 
 ## [Não lançado]
 
+### Adicionado
+- `mesadock quit` e `mesadock restart`: encerram ou reiniciam o app pelo caminho
+  normal (salva tudo e fecha as janelas na thread do Tk), por mensagem na janela
+  da bandeja e arquivo de reserva. Antes só restava o Gerenciador da Tarefas.
+- `mesadock reset-positions` e o botão **Repor os docks na tela principal** no
+  Gerenciador: trazem todas as docks para a tela principal numa linha, com o app
+  rodando ou parado, usando a mesma grade nos dois caminhos.
+- `mesadock doctor --windows`: mostra HWND, posição, monitor e visibilidade de
+  cada dock; dock fora de todas as telas aparece marcada como `OFF SCREEN`.
+- `build.ps1 -Install`: fecha o MesaDock, troca a pasta instalada de uma vez
+  (guardando a anterior até a nova abrir), reabre e lista os docks.
+
 ### Corrigido
 - Docks salvos numa posição de uma tela que saiu (segundo monitor desligado ou
   mudança de resolução/arranjo) ficavam vivos, porém invisíveis: o Gerenciador
   abria e nenhum dock aparecia. Agora uma posição fora de todos os monitores
   volta para a tela principal, uma tile ao lado da outra, e é salva assim.
+
+### Alterado
+- As constantes do handshake entre processos (classe da bandeja, títulos e
+  mensagens WM_USER) agora vivem em `core/ipc.py`, em vez de copiadas no boot,
+  na bandeja e no CLI.
 
 ## [1.2.1] - 2026-12-04
 

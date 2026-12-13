@@ -12,11 +12,11 @@ import tkinter as tk
 from ctypes import wintypes
 
 from ..core.i18n import tr
+from ..core.ipc import TRAY_WINDOW_CLASS, TRAY_WINDOW_TITLE, WM_QUIT_APP, WM_RESET_POSITIONS, WM_SHOW_MANAGER
 from . import theme
 
 WM_USER = 0x0400
 WM_TRAYICON = WM_USER + 20
-WM_SHOW_MANAGER = WM_USER + 21  # posted by a second launch (see app_boot)
 WM_LBUTTONUP = 0x0202
 WM_LBUTTONDBLCLK = 0x0203
 WM_RBUTTONUP = 0x0205
@@ -279,10 +279,10 @@ class TrayIcon:
         wc = WNDCLASSW()
         wc.lpfnWndProc = self._wndproc_ref
         wc.hInstance = hinstance
-        wc.lpszClassName = "MesaDockTrayWindow"
+        wc.lpszClassName = TRAY_WINDOW_CLASS
         user32.RegisterClassW(ctypes.byref(wc))
 
-        self._hwnd = int(user32.CreateWindowExW(0, "MesaDockTrayWindow", "MesaDock tray", 0,
+        self._hwnd = int(user32.CreateWindowExW(0, TRAY_WINDOW_CLASS, TRAY_WINDOW_TITLE, 0,
                                                 0, 0, 0, 0, None, None, hinstance, None))
         if not self._hwnd:
             raise RuntimeError("CreateWindowExW failed")
@@ -344,6 +344,13 @@ class TrayIcon:
             if msg == WM_SHOW_MANAGER:
                 self._call_in_tk(self.app.open_manager)
                 return 0
+            if msg == WM_QUIT_APP:
+                # From `mesadock quit`: the app saves and exits on the Tk thread.
+                self._call_in_tk(lambda: self.app.quit("CLI quit"))
+                return 0
+            if msg == WM_RESET_POSITIONS:
+                self._call_in_tk(self.app.reset_dock_positions)
+                return 0
             if self._taskbar_created and msg == self._taskbar_created:
                 self._readd_icon()
                 return 0
@@ -398,7 +405,9 @@ class TrayIcon:
         try:
             self.app._enqueue_tk(callback)
         except Exception:
-            pass
+            import logging
+
+            logging.getLogger("mesadock").exception("could not queue a tray action")
 
     def _show_menu(self) -> None:
         try:

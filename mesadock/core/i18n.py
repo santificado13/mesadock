@@ -47,6 +47,8 @@ _PT = {
     "Data folder": "Pasta de dados",
     "Open data folder": "Abrir pasta de dados",
     "Restore all archived shortcuts": "Restaurar todos os atalhos arquivados",
+    "Put docks back on the primary screen": "Repor os docks na tela principal",
+    "Docks put back on the primary screen": "Docks repostos na tela principal",
     "Quit MesaDock": "Sair do MesaDock",
     "Ready": "Pronto",
     "Every shortcut group, one desktop icon.": "Cada grupo de atalhos, um ícone no desktop.",

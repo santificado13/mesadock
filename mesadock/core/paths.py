@@ -67,6 +67,16 @@ def show_request_file() -> Path:
     """Handshake file dropped by a second launch to open the Manager."""
     return home_dir() / "show-manager.request"
 
+
+def quit_request_file() -> Path:
+    """Handshake file dropped by the CLI when no tray window answers."""
+    return home_dir() / "quit.request"
+
+
+def reset_request_file() -> Path:
+    """Handshake file asking the running app to put the docks back on screen."""
+    return home_dir() / "reset-positions.request"
+
 def resource_dir() -> Path:
     """Folder with shipped assets (works both from source and PyInstaller)."""
     import sys

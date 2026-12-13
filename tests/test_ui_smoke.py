@@ -600,3 +600,58 @@ def test_dock_saved_on_a_missing_monitor_comes_back_to_the_primary(home, tk_avai
         assert dock.position() == (x, y)
     finally:
         app.quit()
+
+
+def test_dock_windows_carry_a_title_for_diagnostics(home, tk_available):
+    """doctor --windows finds the docks by title; overrideredirect hides it only."""
+    from mesadock.core import ipc
+
+    app, folder = _make_app(home, tk_available)
+    try:
+        assert app.docks[folder.id].window.title() == ipc.DOCK_TITLE_PREFIX + folder.name
+    finally:
+        app.quit()
+
+
+def test_reset_positions_puts_every_dock_on_the_primary_screen(home, tk_available):
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+    from mesadock.ui.app import MesaDockApp
+
+    store = Store()
+    store.profiles[0].folders = [
+        DockFolder(name="A", position=(-9000, -9000)),
+        DockFolder(name="B", position=(-9100, -9200)),
+        DockFolder(name="C", position=(-9300, -9400)),
+    ]
+    store.save()
+    app = MesaDockApp(store=store)
+    app.start(minimized=True)
+    try:
+        moved = app.reset_dock_positions()
+        app.root.update()
+        assert moved == 3
+        left, top, width, height = app.primary_monitor().rect
+        for folder in store.folders:
+            x, y = folder.position
+            assert left <= x < left + width
+            assert top <= y < top + height
+        dock = next(iter(app.docks.values()))
+        assert dock.window.winfo_rootx() == dock.folder.position[0]
+    finally:
+        app.quit()
+
+
+def test_renaming_a_dock_updates_the_window_title(home, tk_available):
+    """doctor --windows finds docks by title; a rename must not leave it stale."""
+    from mesadock.core import ipc
+
+    app, folder = _make_app(home, tk_available)
+    try:
+        dock = app.docks[folder.id]
+        folder.name = "Renomeado"
+        dock.refresh()
+        app.root.update()
+        assert dock.window.title() == ipc.DOCK_TITLE_PREFIX + "Renomeado"
+    finally:
+        app.quit()

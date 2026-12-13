@@ -125,8 +125,12 @@ python -m mesadock --portable D:\USB  # guarda todos os dados numa pasta
 python -m mesadock --no-desktop       # não prende as docks à área de trabalho
 
 python -m mesadock doctor             # diagnóstico do ambiente (também --json)
+python -m mesadock doctor --windows   # onde cada dock está: HWND, monitor e se aparece
 python -m mesadock list               # lista as docks e os itens do perfil ativo
 python -m mesadock add CAMINHO --dock "Trabalho"   # adiciona arquivo, pasta ou URL
+python -m mesadock reset-positions    # repõe as docks na tela principal
+python -m mesadock quit               # fecha o MesaDock salvando tudo
+python -m mesadock restart            # fecha e abre de novo
 python -m mesadock restore            # devolve à área de trabalho os atalhos arquivados de todos os perfis
 python -m mesadock autostart --off    # desliga a inicialização com o Windows
 python -m mesadock export backup.zip  # exporta docks, itens e ícones
@@ -177,7 +181,7 @@ mesadock/
 │   ├── win32/      chamadas ao Windows: área de trabalho, monitores, DPI, shell,
 │   │               arrastar e soltar, janelas com transparência
 │   ├── ui/         interface Tkinter: app, dock, painel, Gerenciador, busca, bandeja
-│   ├── cli.py      doctor, list, add, restore, autostart, export, import
+│   ├── cli.py      doctor, list, add, restore, autostart, export, import, quit, restart, reset-positions
 │   └── app_boot.py instância única, DPI, log e tratamento de erros
 ├── tests/          testes automáticos
 ├── tools/          captura das fotos e verificação de referências da interface

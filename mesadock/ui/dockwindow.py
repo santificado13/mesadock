@@ -7,12 +7,13 @@ from PIL import Image, ImageChops, ImageFilter, ImageTk
 
 from ..core import icons as icon_art
 from ..core import layout as layout_mod
+from ..core.ipc import DOCK_TITLE_PREFIX
 from ..core.models import DockFolder
 from ..win32 import layered
 from . import paint, theme
 from .images import ImageCache, folder_source, prepare_canvas
+from .measure import ICON_PAD, folder_span
 
-ICON_PAD = 8
 DRAG_THRESHOLD = 5
 # Alignment step when a dock is dropped. The desktop icon cell (76x96 at 100 %)
 # is smaller than a large dock: snapping to it overlapped neighbours or left a
@@ -45,6 +46,9 @@ class DockWindow:
         size = self._pixel_size()
         self.window = tk.Toplevel(app.root)
         self.window.overrideredirect(True)
+        # Never shown (the window has no frame), but a second process can read
+        # it: `mesadock doctor --windows` uses the title to find the docks.
+        self.window.title(DOCK_TITLE_PREFIX + folder.name)
         self.window.attributes("-topmost", False)
         self.window.configure(bg=theme.TRANSPARENT_KEY)
         x, y = self.position()
@@ -67,9 +71,8 @@ class DockWindow:
 
     def _tile_size(self, monitor) -> int:
         """Side of the square tile on one monitor, DPI included."""
-        scale = getattr(monitor, "scale", 1.0) or 1.0
         icon = self.folder.icon_size or self.app.store.settings.icon_size
-        return int(max(48, min(160, round(icon * scale)))) + ICON_PAD * 2
+        return layout_mod.tile_size(icon, getattr(monitor, "scale", 1.0) or 1.0, ICON_PAD * 2)
 
     def position(self) -> tuple[int, int]:
         if self.folder.position:
@@ -95,17 +98,34 @@ class DockWindow:
         return False
 
     def _fallback_position(self) -> tuple[int, int]:
-        """One tile apart on the primary screen, so recovered docks do not stack."""
+        """First free spot on the primary screen, never on top of another dock.
+
+        Spacing by the icon tile alone put a long name over its neighbour, so the
+        step is the widest dock with its label. The order is the store's, which
+        keeps the same spot between launches.
+        """
         monitor = self.app.primary_monitor()
-        step = self._tile_size(monitor) + 40
-        left, top, width, _height = monitor.work
-        per_row = max(1, (width - 48) // step)
+        folders = list(self.app.store.folders)
         try:
-            index = list(self.app.docks.values()).index(self)
+            index = [folder.id for folder in folders].index(self.folder.id)
         except ValueError:
             index = len(self.app.docks)
-        return (int(left + 24 + (index % per_row) * step),
-                int(top + 24 + (index // per_row) * step))
+        spots = layout_mod.grid_positions(monitor.work, index + 1, self._widest_dock(monitor, folders))
+        return spots[index]
+
+    def _widest_dock(self, monitor, folders) -> int:
+        """Widest dock of the profile, label included, in screen pixels."""
+        default_icon = self.app.store.settings.icon_size
+        return max(folder_span(folder, default_icon, monitor) for folder in folders)
+
+    def place_at(self, x: int, y: int) -> None:
+        """Move the dock to a screen point and remember it, without snapping."""
+        self.folder.position = (int(x), int(y))
+        try:
+            self.window.geometry("+" + str(int(x)) + "+" + str(int(y)))
+        except tk.TclError:
+            return
+        self.app.touch()
 
     def restore_position(self) -> None:
         """Re-place a dock whose saved display went away while the app was open."""
@@ -114,12 +134,7 @@ class DockWindow:
         x, y = self.position()
         if (int(self.folder.position[0]), int(self.folder.position[1])) == (x, y):
             return
-        self.folder.position = (x, y)
-        try:
-            self.window.geometry("+" + str(x) + "+" + str(y))
-        except tk.TclError:
-            return
-        self.app.touch()
+        self.place_at(x, y)
 
     def rect(self) -> tuple[int, int, int, int]:
         try:
@@ -418,11 +433,11 @@ class DockWindow:
 
     def _label_width(self) -> int:
         name = (self.folder.name or "").strip()
-        size = self._pixel_size()
-        if not name:
-            return size
-        # Text + pill padding (2 x 8px) + a little margin, so names are not cut
-        return int(min(max(size, paint.text_width(name, self._label_face()) + 22), size * 2.8))
+        monitor = self.app.monitor_for(self.position())
+        scale = getattr(monitor, "scale", 1.0) or 1.0
+        icon = self.folder.icon_size or self.app.store.settings.icon_size
+        width = paint.dock_text_width(name, scale) if name else 0
+        return layout_mod.dock_span(icon, width, scale, ICON_PAD * 2)
 
     def _dock_width(self) -> int:
         return max(self._pixel_size(), self._label_width())
@@ -453,6 +468,12 @@ class DockWindow:
 
     def refresh(self) -> None:
         """Re-read the dock (style, icon, item count) and redraw."""
+        # A renamed dock must change its window title too: doctor --windows
+        # reports the docks by title.
+        try:
+            self.window.title(DOCK_TITLE_PREFIX + self.folder.name)
+        except tk.TclError:
+            pass
         self._draw()
         self.app.root.after(10, self._place_on_desktop)
         self.app.root.after(60, self._ensure_on_desktop)

@@ -12,16 +12,125 @@ import sys
 import zipfile
 from pathlib import Path
 
+from . import app_boot
 from .core import archive as archive_mod
+from .core import i18n
+from .core import ipc
+from .core import layout as layout_mod
 from .core import paths
 from .core.models import DockFolder
 from .core.store import Store
-from .win32 import desktop, dpi, monitors, shell
+from .win32 import desktop, dpi, monitors, probe, shell
 
 
 def _load() -> Store:
     paths.ensure_dirs()
     return Store(paths.store_file()).load()
+
+
+def _instance_window() -> int:
+    """HWND of the running app (tray window, else the Manager), or 0."""
+    hwnd = probe.find_window(ipc.TRAY_WINDOW_CLASS, ipc.TRAY_WINDOW_TITLE)
+    if hwnd:
+        return hwnd
+    for title in (ipc.MANAGER_TITLE, i18n._PT.get(ipc.MANAGER_TITLE, "")):
+        hwnd = probe.find_window(None, title)
+        if hwnd:
+            return hwnd
+    return 0
+
+
+def _running_pid() -> int:
+    """PID of a live instance: its tray/Manager window, or the exe by name.
+
+    A cold start takes a second or two before the tray window exists; checking
+    only the window made `quit` say "not running" while the app was opening.
+    """
+    hwnd = _instance_window()
+    pid = probe.window_pid(hwnd) if hwnd else 0
+    if pid:
+        return pid
+    return probe.find_process("MesaDock.exe")
+
+
+def _image_name(pid: int) -> str:
+    """Basename of the executable behind a PID ('' when it cannot be read)."""
+    return Path(probe.process_image_name(pid)).name.lower()
+
+
+def _looks_like_mesadock(pid: int) -> bool:
+    """Refuse to control a window that merely borrowed the MesaDock names."""
+    return _image_name(pid) in {"mesadock.exe", "python.exe", "pythonw.exe", "py.exe"}
+
+
+def _forget(path: Path) -> None:
+    """Remove a handshake file, ignoring the case where it is already gone."""
+    try:
+        path.unlink()
+    except OSError:
+        pass
+
+
+def _on_a_monitor(x: int, y: int) -> bool:
+    return any(layout_mod.contains(monitor.rect, x, y) for monitor in monitors.list_monitors())
+
+
+def _monitor_label(x: int, y: int) -> str:
+    for index, monitor in enumerate(monitors.list_monitors(), start=1):
+        if layout_mod.contains(monitor.rect, x, y):
+            return ("primary " if monitor.primary else "") + "monitor %d" % index
+    return ""
+
+
+def _dock_window_report(store: Store) -> tuple[list[dict], bool]:
+    """Where each dock is, from the live windows when the app is running."""
+    pid = probe.window_pid(_instance_window())
+    report: list[dict] = []
+    if pid:
+        for info in probe.list_windows(pid, ipc.DOCK_TITLE_PREFIX):
+            left, top, width, height = info["rect"]
+            centre = (left + width // 2, top + height // 2)
+            report.append({
+                "name": info["title"][len(ipc.DOCK_TITLE_PREFIX):],
+                "hwnd": info["hwnd"],
+                "position": [left, top],
+                "size": [width, height],
+                "visible": info["visible"],
+                "monitor": _monitor_label(*centre),
+                "on_screen": _on_a_monitor(*centre),
+            })
+        return report, True
+    for folder in store.folders:
+        position = (int(folder.position[0]), int(folder.position[1])) if folder.position else None
+        report.append({
+            "name": folder.name,
+            "hwnd": None,
+            "position": list(position) if position else None,
+            "size": None,
+            "visible": None,
+            "monitor": _monitor_label(*position) if position else "",
+            "on_screen": _on_a_monitor(*position) if position else False,
+        })
+    return report, False
+
+
+def _print_dock_windows(report: list[dict], live: bool) -> None:
+    print("")
+    print("docks on screen" if live else "docks (MesaDock is not running; positions from the store)")
+    if not report:
+        print("  (none)")
+        return
+    for row in report:
+        where = "(%d, %d)" % tuple(row["position"]) if row["position"] else "(no saved position)"
+        if live:
+            state = "visible" if row["visible"] else "hidden window"
+        else:
+            state = "" if row["on_screen"] else "OFF SCREEN"
+        if live and not row["on_screen"]:
+            state += " OFF SCREEN"
+        print("  " + str(row["name"]).ljust(20) + where.ljust(18) + " " +
+              (row["monitor"] or "-").ljust(16) + " " + state)
+
 
 
 def _version() -> str:
@@ -60,6 +169,11 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     info["items"] = sum(len(f.items) for f in store.folders)
     info["archived"] = _count_archived()
     info["autostart"] = shell.autostart_enabled()
+    dock_windows: list[dict] | None = None
+    dock_windows_live = False
+    if args.windows:
+        dock_windows, dock_windows_live = _dock_window_report(store)
+        info["dock_windows"] = dock_windows
     if args.json:
         print(json.dumps(info, indent=2, ensure_ascii=False))
         return 0
@@ -86,8 +200,12 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         "archived": "archived files",
         "autostart": "start with Windows",
     }
+    # The windows list is printed as a table below, not as a raw value.
+    info.pop("dock_windows", None)
     for key, value in info.items():
         print(str(labels.get(key, key)).ljust(18) + str(value))
+    if dock_windows is not None:
+        _print_dock_windows(dock_windows, dock_windows_live)
     return 0
 
 
@@ -148,6 +266,101 @@ def cmd_autostart(args: argparse.Namespace) -> int:
     state = shell.set_autostart(not args.off)
     print("autostart " + ("on" if state else "off"))
     return 0 if state != args.off else 1
+
+
+def cmd_quit(args: argparse.Namespace) -> int:
+    """Close the running app through its own quit path (saves, then exits)."""
+    pid = _running_pid()
+    if not pid:
+        if probe.mutex_exists(ipc.MUTEX_NAME):
+            # The app is between process start and its first window: the file
+            # handshake is the only way in, and its watcher picks it up.
+            app_boot.request_quit()
+            print("MesaDock is starting; quit requested")
+            return 0
+        print("MesaDock is not running")
+        _forget(paths.quit_request_file())
+        return 0
+    if not _image_name(pid):
+        print("could not inspect the MesaDock process (permission denied); nothing was done",
+              file=sys.stderr)
+        return 1
+    if not _looks_like_mesadock(pid):
+        print("the MesaDock window belongs to another program; not touching it", file=sys.stderr)
+        return 1
+    # Open the handle before posting the message: it keeps the process object
+    # alive, so the wait is valid even after the window disappears (no PID reuse).
+    waiter = probe.open_process(pid)
+    app_boot.request_quit()
+    closed = probe.wait_process(waiter, args.timeout) if waiter else probe.wait_for_exit(pid, args.timeout)
+    probe.close_handle(waiter)
+    _forget(paths.quit_request_file())
+    if closed:
+        print("MesaDock closed")
+        return 0
+    print("MesaDock (pid %s) did not close within %ss" % (pid, args.timeout), file=sys.stderr)
+    return 1
+
+
+def _launch_command() -> list[str]:
+    """Command that starts the GUI again from this installation."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable]
+    launcher = Path(__file__).resolve().parent.parent / "launcher.py"
+    if launcher.exists():
+        return [sys.executable, str(launcher)]
+    return [sys.executable, "-m", "mesadock"]
+
+
+def _launch_gui() -> None:
+    import subprocess
+
+    flags = 0
+    if sys.platform == "win32":
+        flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    subprocess.Popen(
+        _launch_command(), close_fds=True, creationflags=flags,
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+
+def cmd_restart(args: argparse.Namespace) -> int:
+    code = cmd_quit(args)
+    if code != 0:
+        return code
+    _launch_gui()
+    print("MesaDock started again")
+    return 0
+
+
+def cmd_reset_positions(_args: argparse.Namespace) -> int:
+    """Put every dock back on the primary screen, through the app when it runs."""
+    pid = _running_pid()
+    if pid:
+        if not _image_name(pid):
+            print("could not inspect the MesaDock process (permission denied); nothing was done",
+                  file=sys.stderr)
+            return 1
+        if not _looks_like_mesadock(pid):
+            print("the MesaDock window belongs to another program; not touching it", file=sys.stderr)
+            return 1
+        app_boot.request_reset_positions()
+        print("MesaDock is running; asked it to put the docks back on the primary screen")
+        return 0
+    store = _load()
+    if not store.folders:
+        print("no docks yet")
+        return 0
+    from .ui.measure import folder_span
+
+    monitor = monitors.primary_monitor()
+    span = max(folder_span(folder, store.settings.icon_size, monitor) for folder in store.folders)
+    spots = layout_mod.grid_positions(monitor.work, len(store.folders), span)
+    for folder, (x, y) in zip(store.folders, spots):
+        folder.position = (int(x), int(y))
+    store.save()
+    print("moved %s dock(s) to the primary screen" % len(store.folders))
+    return 0
 
 
 def cmd_export(args: argparse.Namespace) -> int:
@@ -261,10 +474,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     doctor = sub.add_parser("doctor", help="print environment diagnostics")
     doctor.add_argument("--json", action="store_true")
+    doctor.add_argument("--windows", action="store_true",
+                        help="list the dock windows and where they are on screen")
     doctor.set_defaults(func=cmd_doctor)
 
     listing = sub.add_parser("list", help="list docks and items")
     listing.set_defaults(func=cmd_list)
+
+    quit_parser = sub.add_parser("quit", help="close the running MesaDock")
+    quit_parser.add_argument("--timeout", type=float, default=10.0,
+                             help="seconds to wait for it to close (default 10)")
+    quit_parser.set_defaults(func=cmd_quit)
+
+    restart = sub.add_parser("restart", help="close MesaDock and start it again")
+    restart.add_argument("--timeout", type=float, default=10.0)
+    restart.set_defaults(func=cmd_restart)
+
+    reset = sub.add_parser("reset-positions", help="put the docks back on the primary screen")
+    reset.set_defaults(func=cmd_reset_positions)
 
     add = sub.add_parser("add", help="add files, folders or URLs to a dock")
     add.add_argument("paths", nargs="+", help="files, folders or URLs")
@@ -291,6 +518,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # A --windowed PyInstaller build starts with sys.stdout/stderr set to None;
+    # print() would then crash the CLI. The installed exe is windowed, so
+    # `MesaDock.exe quit` must keep working: its output goes to the log file.
+    app_boot.ensure_streams()
     parser = build_parser()
     try:
         args = parser.parse_args(argv)

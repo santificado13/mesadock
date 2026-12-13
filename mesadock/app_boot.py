@@ -3,12 +3,21 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import time
 import traceback
 
 from .core import paths
+from .core.ipc import (
+    MANAGER_TITLE,
+    MUTEX_NAME,
+    TRAY_WINDOW_CLASS,
+    WM_QUIT_APP,
+    WM_RESET_POSITIONS,
+    WM_SHOW_MANAGER,
+)
 
 
-def _ensure_streams() -> None:
+def ensure_streams() -> None:
     """Give the process a writable stdout/stderr even in a --windowed build.
 
     PyInstaller's --windowed mode starts the interpreter with no console, so
@@ -44,7 +53,7 @@ def configure_logging(verbose: bool = False) -> None:
     from logging.handlers import RotatingFileHandler
 
     paths.ensure_dirs()
-    _ensure_streams()
+    ensure_streams()
     debug = verbose or os.environ.get("MESADOCK_DEBUG") == "1"
     # delay=True: a second launch, which only asks the running instance to show
     # the Manager, does not hold the file open and block the first one's rollover.
@@ -117,6 +126,10 @@ def run_app(show_manager: bool = False) -> int:
         notify_existing_instance()
         return 0
 
+    # Only the real instance gets here: whatever quit/reset request is on disk
+    # was meant for a previous launch (a restart, for one) and must not close us.
+    drop_request_files()
+
     from .ui.app import MesaDockApp
 
     try:
@@ -144,10 +157,6 @@ def run_app(show_manager: bool = False) -> int:
         except Exception:
             pass
         return 1
-
-
-MUTEX_NAME = "Local\\MesaDock.SingleInstance"
-WM_SHOW_MANAGER = 0x0400 + 21  # WM_USER + 21, posted to the tray window
 
 
 def already_running() -> bool:
@@ -211,12 +220,78 @@ def _a_mesadock_window_exists() -> bool:
         _declare_user32_signatures()
 
         user32 = ctypes.windll.user32
-        for cls, title in (("MesaDockTrayWindow", None), (None, "MesaDock Manager")):
-            if user32.FindWindowW(cls, title):
+        from .core import i18n
+
+        if user32.FindWindowW(TRAY_WINDOW_CLASS, None):
+            return True
+        # The Manager title is translated: an instance whose tray icon failed
+        # would look dead to a second launch if only the English title counted.
+        for title in (MANAGER_TITLE, i18n._PT.get(MANAGER_TITLE, "")):
+            if user32.FindWindowW(None, title):
                 return True
         return False
     except (AttributeError, OSError):
         return False
+
+
+def _post_to_tray(message: int) -> bool:
+    """Post a control message to the tray window; False when it is not alive."""
+    from .win32 import probe
+
+    return probe.post_message(probe.find_window(TRAY_WINDOW_CLASS), message)
+
+
+def _write_request(path) -> None:
+    """Write the handshake atomically: the watcher must never read half a file.
+
+    The content carries the PID and the time for the log; the app trusts the
+    file only while it is fresh (see ``REQUEST_MAX_AGE``), so a leftover from a
+    previous session can never quit an app the user just started.
+    """
+    temp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        temp.write_text("pid %s at %s" % (os.getpid(), time.time()), encoding="utf-8")
+        os.replace(temp, path)
+    except OSError:
+        try:
+            temp.unlink()
+        except OSError:
+            pass
+
+
+def request_quit() -> bool:
+    """Ask the running instance to save everything and exit (``mesadock quit``).
+
+    The tray window pumps its messages from the Tk loop, so the app runs the
+    quit on its own thread, where saving and destroying Tk windows is safe. The
+    file is the fallback for when the tray could not be created (Explorer down)
+    or the message was dropped by UIPI; the running app already polls for it.
+    """
+    delivered = _post_to_tray(WM_QUIT_APP)
+    _write_request(paths.quit_request_file())
+    return delivered
+
+
+def request_reset_positions() -> bool:
+    """Ask the running instance to put every dock back on the primary screen."""
+    delivered = _post_to_tray(WM_RESET_POSITIONS)
+    _write_request(paths.reset_request_file())
+    return delivered
+
+
+def drop_request_files() -> None:
+    """Forget any quit/reset handshake before this launch starts serving.
+
+    A `mesadock restart` writes the quit file and launches the new app right
+    after; without this the fresh file would close the new instance as soon as
+    its watcher ran. A request that raced with the start is dropped too: the
+    user still has the tray, the Manager and the CLI to ask again.
+    """
+    for path in (paths.quit_request_file(), paths.reset_request_file()):
+        try:
+            path.unlink()
+        except OSError:
+            pass
 
 
 def notify_existing_instance() -> bool:
@@ -236,13 +311,13 @@ def notify_existing_instance() -> bool:
 
         # The title is translated, and the running instance may use either language.
         manager = 0
-        for title in ("MesaDock Manager", i18n._PT.get("MesaDock Manager", "")):
+        for title in (MANAGER_TITLE, i18n._PT.get(MANAGER_TITLE, "")):
             manager = manager or user32.FindWindowW(None, title)
         if manager:
             user32.ShowWindow(manager, 9)  # SW_RESTORE
             user32.SetForegroundWindow(manager)
             delivered = True
-        tray = user32.FindWindowW("MesaDockTrayWindow", None)
+        tray = user32.FindWindowW(TRAY_WINDOW_CLASS, None)
         if tray:
             user32.PostMessageW(tray, WM_SHOW_MANAGER, 0, 0)
             delivered = True

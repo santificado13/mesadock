@@ -56,6 +56,15 @@ def text_width(text: str, face: ImageFont.ImageFont) -> int:
     return int(round(face.getlength(text or "")))
 
 
+def dock_text_width(text: str, scale: float = 1.0) -> int:
+    """Width of a dock label at this monitor scale, with the app's label font."""
+    text = (text or "").strip()
+    if not text:
+        return 0
+    factor = scale if scale and scale > 0 else 1.0
+    return text_width(text, font(points_to_pixels(9, 96.0 * factor), "semibold"))
+
+
 def fit_text(text: str, face: ImageFont.ImageFont, available: int) -> str:
     """Shorten ``text`` with an ellipsis until it fits ``available`` pixels."""
     text = (text or "").strip()

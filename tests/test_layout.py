@@ -317,3 +317,34 @@ def test_fan_anchor_sits_on_the_disc_centre():
         built = layout.build_layout("fan", count, icon=72, gap=15, labels=True)
         assert abs(built.anchor_x - built.width / 2) <= 1, count
         assert abs(built.anchor_y - built.height / 2) <= 1, count
+
+
+def test_grid_positions_keep_every_dock_inside_the_work_area():
+    """Recovered docks go back in one tidy row, never under the taskbar."""
+    work = (0, 0, 1920, 1040)
+    spots = layout.grid_positions(work, 12, 148)
+    assert len(spots) == 12
+    assert len(set(spots)) == 12
+    for x, y in spots:
+        assert 0 <= x <= 1920 - 148
+        assert 0 <= y <= 1040 - 148
+
+
+def test_grid_positions_follow_the_monitor_origin_and_wrap():
+    """The second monitor can sit left/above the primary (negative origin)."""
+    work = (-2560, -1600, 2560, 1528)
+    spots = layout.grid_positions(work, 30, 148)
+    assert len(spots) == 30
+    assert len({y for _x, y in spots}) > 1, "more docks than fit in a row must wrap"
+    for x, y in spots:
+        assert -2560 <= x <= -148 - 24
+        assert -1600 <= y <= -1600 + 1528 - 148
+
+
+def test_dock_span_uses_the_tile_until_the_label_is_wider():
+    tile = layout.tile_size(88, 1.5, 16)
+    assert layout.dock_span(88, 0, 1.5, 16) == tile
+    assert layout.dock_span(88, 10, 1.5, 16) == tile
+    wide = layout.dock_span(88, 400, 1.5, 16)
+    assert wide == int(tile * 2.8)
+    assert layout.dock_span(88, 300, 1.5, 16) == 300 + 22

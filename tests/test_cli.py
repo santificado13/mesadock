@@ -170,3 +170,163 @@ def test_import_refuses_entries_that_would_land_outside_the_data_folder(capsys, 
     assert not (home / "elsewhere").exists()
     assert (home / "items" / "f_1" / "ok.lnk").exists()
     assert "skipped unsafe entry" in err
+
+
+def test_quit_without_a_running_app_is_a_no_op(capsys, home, monkeypatch):
+    from mesadock.core import paths
+
+    monkeypatch.setattr(cli, "_instance_window", lambda: 0)
+    monkeypatch.setattr(cli.probe, "find_process", lambda _name: 0)
+    monkeypatch.setattr(cli.probe, "mutex_exists", lambda _name: False)
+    code, out, _ = run(capsys, "quit")
+    assert code == 0
+    assert "not running" in out
+    assert not paths.quit_request_file().exists()
+
+
+def test_quit_asks_the_running_instance_and_waits(capsys, home, monkeypatch):
+    from mesadock.core import paths
+
+    monkeypatch.setattr(cli, "_instance_window", lambda: 42)
+    monkeypatch.setattr(cli.probe, "window_pid", lambda _hwnd: 100)
+    monkeypatch.setattr(cli, "_image_name", lambda _pid: "mesadock.exe")
+    monkeypatch.setattr(cli, "_looks_like_mesadock", lambda _pid: True)
+    monkeypatch.setattr(cli.probe, "open_process", lambda _pid: 7)
+    monkeypatch.setattr(cli.probe, "wait_process", lambda _handle, _timeout: True)
+    monkeypatch.setattr(cli.probe, "close_handle", lambda _handle: None)
+    asked = {}
+    monkeypatch.setattr(cli.app_boot, "request_quit", lambda: asked.setdefault("quit", True))
+    code, out, _ = run(capsys, "quit", "--timeout", "1")
+    assert code == 0 and "closed" in out and asked.get("quit")
+    # The CLI removes its own handshake file once the app is gone.
+    assert not paths.quit_request_file().exists()
+
+
+def test_quit_refuses_a_window_that_only_borrowed_the_name(capsys, home, monkeypatch):
+    monkeypatch.setattr(cli, "_instance_window", lambda: 42)
+    monkeypatch.setattr(cli.probe, "window_pid", lambda _hwnd: 100)
+    monkeypatch.setattr(cli, "_image_name", lambda _pid: "notepad.exe")
+    monkeypatch.setattr(cli, "_looks_like_mesadock", lambda _pid: False)
+    code, _out, err = run(capsys, "quit")
+    assert code == 1
+    assert "another program" in err
+
+
+def test_restart_launches_again_after_a_clean_quit(capsys, home, monkeypatch):
+    monkeypatch.setattr(cli, "cmd_quit", lambda _args: 0)
+    launched = {}
+    monkeypatch.setattr(cli, "_launch_gui", lambda: launched.setdefault("yes", True))
+    code, out, _ = run(capsys, "restart")
+    assert code == 0 and launched.get("yes")
+    assert "started again" in out
+
+
+def test_reset_positions_asks_the_running_instance(capsys, home, monkeypatch):
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="X", position=(-9000, -9000))]
+    store.save()
+    monkeypatch.setattr(cli, "_instance_window", lambda: 42)
+    monkeypatch.setattr(cli.probe, "window_pid", lambda _hwnd: 100)
+    monkeypatch.setattr(cli, "_image_name", lambda _pid: "mesadock.exe")
+    monkeypatch.setattr(cli, "_looks_like_mesadock", lambda _pid: True)
+    asked = {}
+    monkeypatch.setattr(cli.app_boot, "request_reset_positions", lambda: asked.setdefault("reset", True))
+    code, _out, _ = run(capsys, "reset-positions")
+    assert code == 0 and asked.get("reset")
+    # The running app owns the store and saves it on quit: the CLI must not edit it.
+    assert Store().load().folders[0].position == (-9000, -9000)
+
+
+def test_reset_positions_offline_moves_the_saved_docks_on_screen(capsys, home, monkeypatch):
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+
+    store = Store()
+    store.profiles[0].folders = [
+        DockFolder(name="A", position=(-9000, -9000)),
+        DockFolder(name="B", position=(-9100, -9200)),
+        DockFolder(name="C", position=(-9300, -9400)),
+    ]
+    store.save()
+    monkeypatch.setattr(cli, "_instance_window", lambda: 0)
+    monkeypatch.setattr(cli.probe, "find_process", lambda _name: 0)
+    code, out, _ = run(capsys, "reset-positions")
+    assert code == 0
+    assert "moved 3" in out
+    for folder in Store().load().folders:
+        assert cli._on_a_monitor(*folder.position)
+
+
+def test_doctor_windows_lists_saved_positions_when_the_app_is_off(capsys, home, monkeypatch):
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="Work", position=(-5000, -5000))]
+    store.save()
+    monkeypatch.setattr(cli, "_instance_window", lambda: 0)
+    code, out, _ = run(capsys, "doctor", "--windows")
+    assert code == 0
+    assert "Work" in out
+    assert "OFF SCREEN" in out
+
+
+def test_doctor_windows_uses_the_live_windows_when_the_app_runs(capsys, home, monkeypatch):
+    monkeypatch.setattr(cli, "_instance_window", lambda: 42)
+    monkeypatch.setattr(cli.probe, "window_pid", lambda _hwnd: 100)
+    monkeypatch.setattr(cli.probe, "list_windows", lambda _pid, _prefix: [{
+        "hwnd": 7,
+        "class_name": "TkTopLevel",
+        "title": "MesaDock dock IA",
+        "visible": True,
+        "rect": (100, 100, 150, 150),
+    }])
+    code, out, _ = run(capsys, "doctor", "--windows")
+    assert code == 0
+    assert "IA" in out
+    assert "visible" in out
+
+
+def test_quit_finds_a_starting_instance_without_a_window(capsys, home, monkeypatch):
+    """Cold start: the process exists before the tray window. It must not be
+    mistaken for "not running"."""
+    monkeypatch.setattr(cli, "_instance_window", lambda: 0)
+    monkeypatch.setattr(cli.probe, "find_process", lambda _name: 555)
+    monkeypatch.setattr(cli, "_image_name", lambda _pid: "mesadock.exe")
+    monkeypatch.setattr(cli.probe, "open_process", lambda _pid: 7)
+    monkeypatch.setattr(cli.probe, "wait_process", lambda _handle, _timeout: True)
+    monkeypatch.setattr(cli.probe, "close_handle", lambda _handle: None)
+    asked = {}
+    monkeypatch.setattr(cli.app_boot, "request_quit", lambda: asked.setdefault("quit", True))
+    code, out, _ = run(capsys, "quit", "--timeout", "1")
+    assert code == 0 and asked.get("quit") and "closed" in out
+
+
+def test_reset_positions_never_edits_the_store_while_the_app_runs_without_a_window(
+        capsys, home, monkeypatch):
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="X", position=(-9000, -9000))]
+    store.save()
+    monkeypatch.setattr(cli, "_instance_window", lambda: 0)
+    monkeypatch.setattr(cli.probe, "find_process", lambda _name: 555)
+    monkeypatch.setattr(cli, "_image_name", lambda _pid: "mesadock.exe")
+    asked = {}
+    monkeypatch.setattr(cli.app_boot, "request_reset_positions", lambda: asked.setdefault("reset", True))
+    code, _out, _ = run(capsys, "reset-positions")
+    assert code == 0 and asked.get("reset")
+    assert Store().load().folders[0].position == (-9000, -9000)
+
+
+def test_quit_reports_a_permission_problem_instead_of_an_impersonator(capsys, home, monkeypatch):
+    monkeypatch.setattr(cli, "_instance_window", lambda: 42)
+    monkeypatch.setattr(cli.probe, "window_pid", lambda _hwnd: 100)
+    monkeypatch.setattr(cli, "_image_name", lambda _pid: "")
+    code, _out, err = run(capsys, "quit")
+    assert code == 1
+    assert "permission" in err

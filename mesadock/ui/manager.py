@@ -958,6 +958,12 @@ class ManagerWindow:
                     "Off: docks float above every window."),
             bg=theme.BG_ELEVATED, fg=theme.TEXT_DIM, font=theme.font(8),
             justify="left",
+        ).pack(anchor="w", pady=(0, 10))
+        ttk.Button(
+            behaviour,
+            text=tr("Put docks back on the primary screen"),
+            style="Ghost.TButton",
+            command=self.app.reset_dock_positions,
         ).pack(anchor="w", pady=(0, 14))
 
     def _labelled_scale(self, parent, label: str, variable, low: float, high: float, step: float) -> None:

@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import sys
 
-CLI_COMMANDS = ("doctor", "list", "add", "restore", "autostart", "export", "import")
+CLI_COMMANDS = (
+    "doctor", "list", "add", "restore", "autostart", "export", "import",
+    "quit", "restart", "reset-positions",
+)
 
 
 def main(argv: list[str] | None = None) -> int:
