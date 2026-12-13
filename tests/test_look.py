@@ -100,7 +100,7 @@ def _app(home, style="grid", items=3, animations=False):
     store.settings.show_labels = True
     folder = DockFolder(name="Work", style=style, position=(60, 90))
     for index in range(items):
-        folder.add_item(DockItem(name="Item %d" % index, kind="shortcut", target="C:/Windows/notepad.exe"))
+        folder.add_item(DockItem(name=f"Item {index}", kind="shortcut", target="C:/Windows/notepad.exe"))
     store.profiles[0].folders = [folder]
     store.save()
     app = MesaDockApp(store=store)
@@ -501,7 +501,8 @@ def test_docks_move_almost_freely_and_tiles_line_up(home, tk_available, monkeypa
             for wanted in ((-900, -1200), (-853, -1111), (-701, -907)):
                 dock.move_to(*wanted)
                 got = dock.folder.position
-                assert all(abs(g - w) <= dockwindow.SNAP_STEP // 2 + 1 for g, w in zip(got, wanted)), (wanted, got)
+                pairs = zip(got, wanted, strict=True)
+                assert all(abs(g - w) <= dockwindow.SNAP_STEP // 2 + 1 for g, w in pairs), (wanted, got)
 
         # dropped a few pixels off the same column: the tiles end up in line
         short.move_to(-600 - short._dock_width() // 2 + 4, -1200)

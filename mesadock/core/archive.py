@@ -115,7 +115,11 @@ class Archiver:
         target_dir.mkdir(parents=True, exist_ok=True)
         stored = unique_path(target_dir, safe_filename(path.name, "item"))
         shutil.copy2(path, stored)
-        item = DockItem(name=name or path.stem, kind="shortcut" if shell.is_shortcut(path) else "file", path=str(stored))
+        item = DockItem(
+            name=name or path.stem,
+            kind="shortcut" if shell.is_shortcut(path) else "file",
+            path=str(stored),
+        )
         if shell.is_shortcut(path):
             info = shell.read_shortcut(path)
             item.target = info.get("target") or str(path)

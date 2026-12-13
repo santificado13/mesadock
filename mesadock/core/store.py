@@ -127,7 +127,7 @@ class Store:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any], path: Path | None = None) -> "Store":
+    def from_dict(cls, data: dict[str, Any], path: Path | None = None) -> Store:
         store = cls(path=path)
         store.schema = int(data.get("schema") or SCHEMA_VERSION)
         store.settings = Settings.from_dict(data.get("settings") or {})
@@ -138,7 +138,7 @@ class Store:
         return store
 
     # -- disk (SQLite transacional) ----------------------------------------
-    def load(self) -> "Store":
+    def load(self) -> Store:
         """Load from SQLite database (id=1)."""
         if not self.path.exists():
             return self
@@ -167,7 +167,7 @@ class Store:
                     (payload,)
                 )
                 conn.execute("COMMIT")
-            
+
             self.dirty = False
             self.last_saved_at = time.time()
             self.last_error = None

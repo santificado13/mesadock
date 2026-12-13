@@ -147,6 +147,8 @@ def find_desktop_listview() -> tuple[int, int] | None:
                     return False
             return True
 
+        if _EnumWindowsProc is None:
+            return None
         user32.EnumWindows(_EnumWindowsProc(callback), 0)
         return found[0] if found else None
     except _SHELL_ERRORS:

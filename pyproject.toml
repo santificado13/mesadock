@@ -25,7 +25,8 @@ classifiers = [
 dependencies = ["pillow>=10.0", "pydantic>=2.0.0", "pylnk3>=0.4.2"]
 
 [project.optional-dependencies]
-test = ["pytest>=8.0"]
+test = ["pytest>=8.0", "pytest-cov>=5.0"]
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.6", "mypy>=1.11"]
 build = ["pyinstaller>=6.0"]
 
 [project.scripts]
@@ -51,6 +52,28 @@ line-length = 120
 target-version = "py310"
 
 [tool.ruff.lint]
-# Erros reais apenas: sintaxe (E9) e pyflakes (F: imports e variaveis sem uso,
-# nomes indefinidos). Estilo nao bloqueia o CI.
-select = ["E9", "F"]
+# Erros reais (E/F), imports ordenados (I), armadilhas comuns (B) e sintaxe
+# moderna do Python 3.10 (UP). Estilo puramente visual continua fora do gate.
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# O verificador precisa inserir a raiz no sys.path antes de importar o pacote.
+"tools/lint_refs.py" = ["E402"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+# Os módulos de UI ainda não têm anotações completas; o gate cobre a lógica
+# (core, win32 e linha de comando) e cresce junto com a tipagem da interface.
+follow_imports = "silent"
+warn_unused_ignores = true
+
+[tool.coverage.run]
+source = ["mesadock"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]

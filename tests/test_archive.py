@@ -4,11 +4,12 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from conftest import make_file
+
 from mesadock.core import paths
 from mesadock.core.archive import Archiver, desktop_shortcuts, safe_filename, unique_path, user_desktop_dirs
 from mesadock.core.i18n import tr
 from mesadock.core.models import DockItem
-from conftest import make_file
 
 
 def test_safe_filename_strips_illegal_characters():

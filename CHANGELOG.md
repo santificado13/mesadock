@@ -40,6 +40,13 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
 - As constantes do handshake entre processos (classe da bandeja, títulos e
   mensagens WM_USER) agora vivem em `core/ipc.py`, em vez de copiadas no boot,
   na bandeja e no CLI.
+- O código da interface foi dividido em módulos coesos: `ui/app.py` (ciclo de
+  vida, monitores, bandeja) com `app_docks`, `app_portals`, `app_desktop`,
+  `app_panels` e `app_profiles`; `ui/manager.py` com `manager_docks` e
+  `manager_settings`. Nenhum comportamento mudou.
+- O CI ganhou piso de cobertura de 68%, verificação de tipos (mypy) sobre
+  `core`, `win32` e linha de comando, e o ruff passou a cobrir também imports
+  fora de ordem, armadilhas comuns e sintaxe moderna do Python 3.10.
 
 ## [1.2.1] - 2026-12-04
 

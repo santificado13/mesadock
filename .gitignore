@@ -13,6 +13,9 @@ venv/
 pytest-of-*/
 .mypy_cache/
 .ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
 
 # Local app data used by the demo scripts
 _demohome/

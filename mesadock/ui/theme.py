@@ -53,7 +53,8 @@ def hex_to_rgb(value: str) -> tuple[int, int, int]:
 
 
 def rgb_to_hex(rgb: tuple[int, int, int]) -> str:
-    return "#%02x%02x%02x" % (max(0, min(255, rgb[0])), max(0, min(255, rgb[1])), max(0, min(255, rgb[2])))
+    r, g, b = (max(0, min(255, value)) for value in rgb)
+    return f"#{r:02x}{g:02x}{b:02x}"
 
 
 def blend(colour_a: str, colour_b: str, amount: float) -> str:

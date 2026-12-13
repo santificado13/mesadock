@@ -161,9 +161,11 @@ def _draw_glyph(draw: ImageDraw.ImageDraw, size: int, style: str, colour: tuple[
         r = max(6, int(size * 0.22))
         draw.arc((cx - r, cy - r, cx + r, cy + r), start=210, end=330, fill=glyph_rim, width=max(2, int(size * 0.04)))
         r2 = max(3, int(size * 0.12))
-        draw.arc((cx - r2, cy - r2, cx + r2, cy + r2), start=210, end=330, fill=glyph_fill, width=max(2, int(size * 0.04)))
+        draw.arc((cx - r2, cy - r2, cx + r2, cy + r2), start=210, end=330,
+                 fill=glyph_fill, width=max(2, int(size * 0.04)))
         dot_r = max(2, int(size * 0.04))
-        draw.ellipse((cx - dot_r, cy + int(r * 0.4) - dot_r, cx + dot_r, cy + int(r * 0.4) + dot_r), fill=glyph_rim)
+        dot = int(r * 0.4)
+        draw.ellipse((cx - dot_r, cy + dot - dot_r, cx + dot_r, cy + dot + dot_r), fill=glyph_rim)
 
     elif style == "ring":
         # Sleek concentric orbit rings
@@ -197,7 +199,7 @@ def dock_icon(style: str, size: int = 64, accent: str | None = None, item_count:
     colour = accent or STYLE_COLOURS.get(style, "blue")
     # Pillow shapes are not anti-aliased: draw the tile larger and reduce it.
     scale = 4 if size <= 96 else (3 if size <= 160 else 2)
-    image = _render_tile(size * scale, colour, style, opacity).resize((size, size), Image.LANCZOS)
+    image = _render_tile(size * scale, colour, style, opacity).resize((size, size), Image.Resampling.LANCZOS)
     if item_count > 0:
         image = Image.alpha_composite(image, self_badge(size, item_count, colour))
     return image

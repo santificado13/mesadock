@@ -122,7 +122,7 @@ def test_restore_fails_cleanly_when_a_file_is_in_use(tmp_path):
     archive = backup.create(tmp_path / "copy.zip", home)
     _data(home, "two")
     for index in range(5):
-        (home / "items" / "f_1" / ("doc%d.txt" % index)).write_text("x", encoding="utf-8")
+        (home / "items" / "f_1" / f"doc{index}.txt").write_text("x", encoding="utf-8")
     before = sorted(p.name for p in (home / "items" / "f_1").iterdir())
 
     with open(home / "items" / "f_1" / "doc2.txt", "rb"):   # held open, as a viewer would

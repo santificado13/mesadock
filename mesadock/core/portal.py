@@ -21,7 +21,7 @@ def _is_hidden(entry: os.DirEntry) -> bool:
     if name.startswith(".") or name.startswith("~$") or name.lower() in _SKIP_NAMES:
         return True
     try:
-        attributes = entry.stat(follow_symlinks=False).st_file_attributes  # type: ignore[attr-defined]
+        attributes = entry.stat(follow_symlinks=False).st_file_attributes
     except (OSError, AttributeError):
         return False
     return bool(attributes & 0x2) or bool(attributes & 0x4)  # HIDDEN or SYSTEM

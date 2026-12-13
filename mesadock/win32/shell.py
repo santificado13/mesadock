@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import base64
 import ctypes
-import functools
 import ctypes.wintypes as wintypes
+import functools
 import io
 import os
 import subprocess
@@ -126,7 +126,7 @@ def read_shortcut(path: str | Path) -> dict[str, str]:
         result["target"] = read_url_file(shortcut)
         return result
     try:
-        import win32com.client  # type: ignore
+        import win32com.client
 
         shell = win32com.client.Dispatch("WScript.Shell")
         link = shell.CreateShortCut(str(shortcut))
@@ -236,8 +236,9 @@ def _read_shortcut_via_vbs(shortcut: Path) -> dict[str, str]:
     """Refatorado: Utiliza pylnk3 em memoria para evitar I/O no disco."""
     empty = {"target": "", "args": "", "icon": "", "workdir": ""}
     try:
-        import pylnk3
         import io
+
+        import pylnk3
         with open(shortcut, "rb") as f:
             data = f.read()
         lnk = pylnk3.parse(io.BytesIO(data))
@@ -262,7 +263,7 @@ def create_shortcut(link_path: str | Path, target: str, args: str = "", icon: st
         return False
     script = (
         "Set s = CreateObject(\"WScript.Shell\")\n"
-        "Set l = s.CreateShortcut(\"" + _vbs_quote(link) + "\")\n"
+        "Set l = s.CreateShortcut(\"" + _vbs_quote(str(link)) + "\")\n"
         "l.TargetPath = \"" + _vbs_quote(target) + "\"\n"
         "l.Arguments = \"" + _vbs_quote(args) + "\"\n"
         "l.WorkingDirectory = \"" + _vbs_quote(workdir) + "\"\n"
@@ -283,7 +284,7 @@ def reveal(path: str | Path) -> bool:
             subprocess.Popen(["explorer", "/select,", str(target)])
             return True
         if target.parent.exists():
-            os.startfile(str(target.parent))  # type: ignore[attr-defined]
+            os.startfile(str(target.parent))
             return True
     except (OSError, AttributeError):
         pass
@@ -321,7 +322,7 @@ def launch(path: str, args: str = "") -> bool:
     if _recently_launched(path):
         return True  # already opening; a second copy is never what the click meant
     try:
-        os.startfile(str(path))  # type: ignore[attr-defined]
+        os.startfile(str(path))
         return True
     except (OSError, AttributeError):
         try:
@@ -334,7 +335,7 @@ def launch(path: str, args: str = "") -> bool:
 def open_with(path: str, verb: str = "open") -> bool:
     """Invoke a shell verb (open, properties, print) on a path."""
     try:
-        os.startfile(str(path), verb)  # type: ignore[attr-defined]
+        os.startfile(str(path), verb)
         return True
     except (OSError, AttributeError):
         return False
@@ -658,7 +659,7 @@ def extract_icon_via_powershell(path: str, size: int = 64) -> bytes | None:
 def _png_bytes(image, size: int) -> bytes:
     from PIL import Image
 
-    resized = image.resize((size, size), Image.LANCZOS) if image.size != (size, size) else image
+    resized = image.resize((size, size), Image.Resampling.LANCZOS) if image.size != (size, size) else image
     buffer = io.BytesIO()
     resized.save(buffer, format="PNG")
     return buffer.getvalue()

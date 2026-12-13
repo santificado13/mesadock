@@ -8,8 +8,8 @@ from pathlib import Path
 
 from PIL import Image, ImageTk
 
-from ..core import paths as core_paths
 from ..core import icons as icon_art
+from ..core import paths as core_paths
 from ..win32 import shell
 
 PILLOW_CACHE_MAX = 256  # Pillow copies kept in memory (~64 MB at the 256 px worst case)

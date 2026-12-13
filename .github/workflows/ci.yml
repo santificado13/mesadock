@@ -26,13 +26,16 @@ jobs:
       - name: Instalar dependências
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt ruff
+          python -m pip install -r requirements.txt ruff mypy
 
       - name: Lint (ruff)
         run: python -m ruff check mesadock tests tools launcher.py
 
-      - name: Testes (pytest)
-        run: python -m pytest -q
+      - name: Tipos (mypy)
+        run: python -m mypy mesadock/core mesadock/win32 mesadock/cli.py mesadock/app_boot.py mesadock/__main__.py
+
+      - name: Testes e cobertura (piso de 68%)
+        run: python -m pytest -q --cov=mesadock --cov-report=term --cov-fail-under=68
 
   build:
     name: Gerar MesaDock.exe

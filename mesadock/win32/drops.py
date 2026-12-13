@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import ctypes
 import time
+from collections.abc import Callable
 from ctypes import wintypes
-from typing import Callable
 
 from . import desktop_enabled
 from .desktop import top_level_hwnd
@@ -135,7 +135,7 @@ class DropWatcher:
         self.on_drop = on_drop
         self.interval_ms = interval_ms
         self._job = None
-        self._target = None
+        self._target: object | None = None
         self._was_down = False
         self._running = False
 
@@ -211,7 +211,7 @@ _DropProc = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT,
 
 # hwnd -> (old WNDPROC, drop WNDPROC) so the callback stays alive and every other
 # message is routed back to the window's original Tk procedure.
-_SUBCLASSED = {}
+_SUBCLASSED: dict[int, tuple] = {}
 
 
 def _declare_wm_drop_signatures() -> None:
@@ -283,7 +283,7 @@ def accept_drops(window, callback: Callable[[list[str]], None]) -> bool:
     except Exception:
         return False
 
-_TARGETS: dict[int, "_DropTarget"] = {}
+_TARGETS: dict[int, _DropTarget] = {}
 
 DVASPECT_CONTENT = 1
 TYMED_HGLOBAL = 1
@@ -342,7 +342,7 @@ def _same_guid(first: _Guid, second: _Guid) -> bool:
     return ctypes.string_at(ctypes.byref(first), size) == ctypes.string_at(ctypes.byref(second), size)
 
 
-def _shell32() -> "ctypes.WinDLL":
+def _shell32() -> ctypes.WinDLL:
     """shell32 with DragQueryFileW typed correctly.
 
     Without argtypes ctypes passes and returns C ints, which truncates the

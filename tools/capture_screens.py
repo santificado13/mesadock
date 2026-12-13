@@ -36,14 +36,16 @@ TEXT = {
            "office": "Escritório", "system": "Sistema", "explorer": "Explorador", "notepad": "Bloco de Notas",
            "calc": "Calculadora", "terminal": "Terminal", "charmap": "Caracteres", "remote": "Área Remota",
            "settings": "Configurações", "powershell": "PowerShell", "devices": "Dispositivos", "cleanup": "Limpeza",
-           "registry": "Registro", "services": "Eventos", "sysinfo": "Sistema", "mail": "E-mail", "calendar": "Agenda", "notes": "Notas",
+           "registry": "Registro", "services": "Eventos", "sysinfo": "Sistema", "mail": "E-mail",
+           "calendar": "Agenda", "notes": "Notas",
            "files": ("Relatório anual.pdf", "Orçamento.xlsx", "Ata da reunião.docx", "Contratos"),
            "query": "calc"},
     "en": {"work": "Work", "media": "Media", "tools": "Tools", "daily": "Daily", "docs": "Documents",
            "office": "Office", "system": "System", "explorer": "Explorer", "notepad": "Notepad",
            "calc": "Calculator", "terminal": "Terminal", "charmap": "Characters", "remote": "Remote Desktop",
            "settings": "Settings", "powershell": "PowerShell", "devices": "Devices", "cleanup": "Cleanup",
-           "registry": "Registry", "services": "Events", "sysinfo": "System Info", "mail": "Mail", "calendar": "Calendar", "notes": "Notes",
+           "registry": "Registry", "services": "Events", "sysinfo": "System Info", "mail": "Mail",
+           "calendar": "Calendar", "notes": "Notes",
            "files": ("Annual report.pdf", "Budget.xlsx", "Meeting notes.docx", "Contracts"),
            "query": "calc"},
 }
@@ -80,11 +82,12 @@ def build_store(words: dict, origin: tuple[int, int]) -> Store:
     store.settings.language = "pt" if words is TEXT["pt"] else "en"
 
     work = DockFolder(name=words["work"], style="grid", position=(left + 230, top + 600))
-    for key, target, tab in (("explorer", windir("explorer.exe"), "office"), ("notepad", windir("notepad.exe"), "office"),
-                             ("calc", exe("calc.exe"), "office"), ("charmap", exe("charmap.exe"), "office"),
-                             ("terminal", exe("cmd.exe"), "system"), ("remote", exe("mstsc.exe"), "system"),
-                             ("settings", exe("control.exe"), "system"),
-                             ("powershell", exe("WindowsPowerShell", "v1.0", "powershell.exe"), "system")):
+    for key, target, tab in (
+            ("explorer", windir("explorer.exe"), "office"), ("notepad", windir("notepad.exe"), "office"),
+            ("calc", exe("calc.exe"), "office"), ("charmap", exe("charmap.exe"), "office"),
+            ("terminal", exe("cmd.exe"), "system"), ("remote", exe("mstsc.exe"), "system"),
+            ("settings", exe("control.exe"), "system"),
+            ("powershell", exe("WindowsPowerShell", "v1.0", "powershell.exe"), "system")):
         work.add_item(DockItem(name=words[key], kind="shortcut", path=target, target=target, tab=words[tab]))
     work.tabs = [words["office"], words["system"]]
 
@@ -158,7 +161,7 @@ def main() -> int:
     i18n.set_lang(args.lang)
     stage = tk.Toplevel(app.root)
     stage.overrideredirect(True)
-    stage.geometry("%dx%d+%d+%d" % (stage_w, stage_h, origin[0], origin[1]))
+    stage.geometry(f"{stage_w}x{stage_h}+{origin[0]}+{origin[1]}")
     backdrop = ImageTk.PhotoImage(wallpaper((stage_w, stage_h)))
     tk.Label(stage, image=backdrop, bd=0).pack()
     stage.attributes("-topmost", True)
@@ -254,7 +257,7 @@ def main() -> int:
     app.open_manager(select=work.id)
     pump(1.0)
     manager = app.manager.window
-    manager.geometry("1040x700+%d+%d" % (origin[0] + 60, origin[1] + 40))
+    manager.geometry(f"1040x700+{origin[0] + 60}+{origin[1] + 40}")
     front(manager)
     pump(0.9)
     box = (manager.winfo_rootx(), manager.winfo_rooty(),

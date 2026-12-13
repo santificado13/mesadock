@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import time
 import uuid
-from typing import Any, List, Optional, Tuple
+from typing import Any
+
 from pydantic import BaseModel, Field, model_validator
 
 # --- allowed values -------------------------------------------------------
@@ -49,7 +50,7 @@ class DockItem(BaseModel):
     added_at: float = Field(default_factory=_now)
 
     @model_validator(mode='after')
-    def validate_item(self) -> 'DockItem':
+    def validate_item(self) -> DockItem:
         if self.kind not in ITEM_KINDS:
             self.kind = "file"
         self.name = (self.name or "").strip() or "Untitled"
@@ -61,7 +62,7 @@ class DockItem(BaseModel):
         return self.model_dump()
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "DockItem":
+    def from_dict(cls, data: dict[str, Any]) -> DockItem:
         # Evitar sobreposição de id/added_at se não existirem no json original
         return cls(**{k: v for k, v in data.items() if v is not None})
 
@@ -71,15 +72,15 @@ class DockFolder(BaseModel):
     name: str = "New dock"
     style: str = "ring"
     icon: str = ""
-    items: List[DockItem] = Field(default_factory=list)
+    items: list[DockItem] = Field(default_factory=list)
     # Absolute last-known screen position (kept for older stores and reports).
-    position: Optional[Tuple[int, int]] = None
+    position: tuple[int, int] | None = None
     # Display the user put the dock on (Monitor.name) and where inside it. This
     # is the real memory: with offset, the dock returns to the same spot when a
     # second/third screen is unplugged and plugged back, even if the arrangement
     # moved in the meantime.
     monitor: str = ""
-    offset: Optional[Tuple[int, int]] = None
+    offset: tuple[int, int] | None = None
     icon_size: int = 64
     show_labels: bool = True
     # Folder portal: when set, the items mirror this folder (see core.portal).
@@ -90,7 +91,7 @@ class DockFolder(BaseModel):
     tint: bool = False
     # Tabs shown at the top of the panel, and the one currently selected
     # ("" = all items). Items point at a tab by name (DockItem.tab).
-    tabs: List[str] = Field(default_factory=list)
+    tabs: list[str] = Field(default_factory=list)
     active_tab: str = ""
     # Automatic rules: name patterns of new desktop items this dock takes
     # (see core.rules), e.g. "*.pdf, relatorio*".
@@ -99,7 +100,7 @@ class DockFolder(BaseModel):
     created_at: float = Field(default_factory=_now)
 
     @model_validator(mode='after')
-    def validate_folder(self) -> 'DockFolder':
+    def validate_folder(self) -> DockFolder:
         if self.style not in DOCK_STYLES:
             self.style = "grid"
         self.name = (self.name or "").strip() or "New dock"
@@ -115,13 +116,13 @@ class DockFolder(BaseModel):
         self.items.append(item)
         return item
 
-    def item_by_id(self, item_id: str) -> Optional[DockItem]:
+    def item_by_id(self, item_id: str) -> DockItem | None:
         for item in self.items:
             if item.id == item_id:
                 return item
         return None
 
-    def remove_item(self, item_id: str) -> Optional[DockItem]:
+    def remove_item(self, item_id: str) -> DockItem | None:
         for index, item in enumerate(self.items):
             if item.id == item_id:
                 return self.items.pop(index)
@@ -140,7 +141,7 @@ class DockFolder(BaseModel):
         return self.model_dump()
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "DockFolder":
+    def from_dict(cls, data: dict[str, Any]) -> DockFolder:
         return cls(**{k: v for k, v in data.items() if v is not None})
 
 
@@ -164,7 +165,7 @@ class Settings(BaseModel):
     language: str = ""  # "" follows Windows; otherwise "pt" or "en"
 
     @model_validator(mode='after')
-    def validate_settings(self) -> 'Settings':
+    def validate_settings(self) -> Settings:
         if self.open_trigger not in OPEN_TRIGGERS:
             self.open_trigger = "hover"
         if self.panel_background not in PANEL_BACKGROUNDS:
@@ -184,7 +185,7 @@ class Settings(BaseModel):
         return self.model_dump()
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Settings":
+    def from_dict(cls, data: dict[str, Any]) -> Settings:
         known = {k: v for k, v in (data or {}).items() if k in cls.model_fields}
         return cls(**known)
 
@@ -192,11 +193,11 @@ class Settings(BaseModel):
 class Profile(BaseModel):
     """A named desktop setup: its own list of docks."""
     name: str = "Default"
-    folders: List[DockFolder] = Field(default_factory=list)
+    folders: list[DockFolder] = Field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return self.model_dump()
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Profile":
+    def from_dict(cls, data: dict[str, Any]) -> Profile:
         return cls(**{k: v for k, v in data.items() if v is not None})

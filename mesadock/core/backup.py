@@ -78,8 +78,9 @@ def create(destination: str | Path, home: Path | None = None, version: str = "")
     destination = Path(destination)
     temporary = destination.with_name(destination.name + ".part")
     snapshot = destination.with_name(destination.name + ".db")
+    entries: list[str] = []
     manifest = {"app": "MesaDock", "format": FORMAT, "version": version, "home": str(home),
-                "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "entries": []}
+                "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "entries": entries}
     try:
         destination.parent.mkdir(parents=True, exist_ok=True)
         # strict_timestamps=False: a file dated before 1980 must not abort the backup.
@@ -87,12 +88,12 @@ def create(destination: str | Path, home: Path | None = None, version: str = "")
             if (home / DATABASE).is_file():
                 _snapshot_database(home / DATABASE, snapshot)
                 archive.write(snapshot, DATABASE)
-                manifest["entries"].append(DATABASE)
+                entries.append(DATABASE)
             for name in FOLDERS:
                 source = home / name
                 if not source.is_dir():
                     continue
-                manifest["entries"].append(name)
+                entries.append(name)
                 for folder, _dirs, files in os.walk(source):
                     for file_name in files:
                         path = Path(folder) / file_name

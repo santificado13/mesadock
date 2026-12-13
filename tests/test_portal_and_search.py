@@ -60,7 +60,7 @@ def test_an_unplugged_folder_keeps_items_ids_and_icons(tmp_path):
 
 def test_scan_respects_the_limit(tmp_path):
     for index in range(10):
-        (tmp_path / ("f%02d.txt" % index)).write_text("x", encoding="utf-8")
+        (tmp_path / f"f{index:02d}.txt").write_text("x", encoding="utf-8")
     assert len(portal.scan(tmp_path, limit=4)) == 4
 
 

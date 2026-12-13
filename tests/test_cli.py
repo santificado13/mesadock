@@ -341,9 +341,9 @@ def test_quit_reports_a_permission_problem_instead_of_an_impersonator(capsys, ho
 def test_doctor_windows_clamps_a_remembered_offset_to_the_screen(capsys, home, monkeypatch):
     """The app pulls the whole window inside the screen before showing it; doctor
     must report that spot, not the raw offset as OFF SCREEN."""
-    from mesadock.win32 import monitors
     from mesadock.core.models import DockFolder
     from mesadock.core.store import Store
+    from mesadock.win32 import monitors
     from mesadock.win32.monitors import Monitor
 
     primary = Monitor(1, (0, 0, 1600, 900), (0, 0, 1600, 860), 1.0, True, r"\\.\DISPLAY1")
@@ -375,9 +375,9 @@ def test_doctor_windows_shows_the_memory_of_an_absent_screen(capsys, home, monke
 
 
 def test_doctor_windows_resolves_a_connected_dock_from_its_offset(capsys, home, monkeypatch):
-    from mesadock.win32 import monitors
     from mesadock.core.models import DockFolder
     from mesadock.core.store import Store
+    from mesadock.win32 import monitors
     from mesadock.win32.monitors import Monitor
 
     primary = Monitor(1, (0, 0, 1600, 900), (0, 0, 1600, 860), 1.0, True, r"\\.\DISPLAY1")

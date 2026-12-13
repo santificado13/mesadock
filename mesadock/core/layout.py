@@ -121,7 +121,7 @@ def _fan_radius(count: int, icon: int, cell_w: int | None = None,
     # replacing the old O(N) brute-force multiplication loop.
     min_rad = max(icon * 1.2, chord / (2 * math.sin(step / 2)))
     max_rad = min_rad * 4.0
-    
+
     def check_rad(r: float) -> bool:
         pts = []
         for i in range(count):

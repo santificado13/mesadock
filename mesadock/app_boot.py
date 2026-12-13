@@ -1,5 +1,6 @@
 """Boot sequence shared by the GUI entry point and the packaged executable."""
 from __future__ import annotations
+
 import logging
 import os
 import sys
@@ -250,7 +251,7 @@ def _write_request(path) -> None:
     """
     temp = path.with_suffix(path.suffix + ".tmp")
     try:
-        temp.write_text("pid %s at %s" % (os.getpid(), time.time()), encoding="utf-8")
+        temp.write_text(f"pid {os.getpid()} at {time.time()}", encoding="utf-8")
         os.replace(temp, path)
     except OSError:
         try:

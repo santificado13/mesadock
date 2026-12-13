@@ -14,10 +14,8 @@ from pathlib import Path
 
 from . import app_boot
 from .core import archive as archive_mod
-from .core import i18n
-from .core import ipc
+from .core import i18n, ipc, paths
 from .core import layout as layout_mod
-from .core import paths
 from .core.models import DockFolder
 from .core.store import Store
 from .win32 import desktop, dpi, monitors, probe, shell
@@ -78,7 +76,7 @@ def _on_a_monitor(x: int, y: int) -> bool:
 def _monitor_label(x: int, y: int) -> str:
     for index, monitor in enumerate(monitors.list_monitors(), start=1):
         if layout_mod.contains(monitor.rect, x, y):
-            return ("primary " if monitor.primary else "") + "monitor %d" % index
+            return ("primary " if monitor.primary else "") + f"monitor {index}"
     return ""
 
 
@@ -154,7 +152,7 @@ def _print_dock_windows(report: list[dict], live: bool) -> None:
         print("  (none)")
         return
     for row in report:
-        where = "(%d, %d)" % tuple(row["position"]) if row["position"] else "(no saved position)"
+        where = f"({row['position'][0]}, {row['position'][1]})" if row["position"] else "(no saved position)"
         if live:
             state = "visible" if row["visible"] else "hidden window"
         else:
@@ -331,7 +329,7 @@ def cmd_quit(args: argparse.Namespace) -> int:
     if closed:
         print("MesaDock closed")
         return 0
-    print("MesaDock (pid %s) did not close within %ss" % (pid, args.timeout), file=sys.stderr)
+    print(f"MesaDock (pid {pid}) did not close within {args.timeout}s", file=sys.stderr)
     return 1
 
 
@@ -389,12 +387,12 @@ def cmd_reset_positions(_args: argparse.Namespace) -> int:
     monitor = monitors.primary_monitor()
     span = max(folder_span(folder, store.settings.icon_size, monitor) for folder in store.folders)
     spots = layout_mod.grid_positions(monitor.work, len(store.folders), span)
-    for folder, (x, y) in zip(store.folders, spots):
+    for folder, (x, y) in zip(store.folders, spots, strict=True):
         folder.position = (int(x), int(y))
         folder.monitor = monitor.name
         folder.offset = (int(x) - monitor.rect[0], int(y) - monitor.rect[1])
     store.save()
-    print("moved %s dock(s) to the primary screen" % len(store.folders))
+    print(f"moved {len(store.folders)} dock(s) to the primary screen")
     return 0
 
 

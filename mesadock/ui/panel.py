@@ -13,7 +13,7 @@ import dataclasses
 import logging
 import math
 import tkinter as tk
-from typing import Callable
+from collections.abc import Callable
 
 from PIL import Image, ImageTk
 
@@ -58,7 +58,7 @@ class Panel:
         on_launch: Callable[[DockFolder, DockItem], None] | None = None,
         on_edit: Callable[[DockFolder, str], None] | None = None,
         on_menu: Callable[[DockFolder, DockItem, int, int], None] | None = None,
-        on_close: Callable[["Panel"], None] | None = None,
+        on_close: Callable[[Panel], None] | None = None,
     ) -> None:
         self.app = app
         self.folder = folder
@@ -206,7 +206,7 @@ class Panel:
         left = SHADOW_PAD + 14
         top = SHADOW_PAD + int(10 * scale)
         height = bar - int(10 * scale)
-        for name, width in zip(names, widths):
+        for name, width in zip(names, widths, strict=True):
             self._tab_boxes.append((name, left, top, left + width, top + height))
             left += width + gap
         return moved

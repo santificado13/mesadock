@@ -107,7 +107,9 @@ _PT = {
     "Style: ": "Estilo: ",
     "Remove dock (restores items)": "Excluir dock (devolve os itens)",
     "Remove dock": "Excluir dock",
-    "Remove \"{name}\"?\n\nItems are put back on the desktop.": "Excluir \"{name}\"?\n\nOs itens voltam para a área de trabalho.",
+    "Remove \"{name}\"?\n\nItems are put back on the desktop.": (
+        "Excluir \"{name}\"?\n\nOs itens voltam para a área de trabalho."
+    ),
     "Add web link": "Adicionar link web",
     "Address:": "Endereço:",
     "Remove from dock (puts it back on the desktop)": "Remover da dock (volta para a área de trabalho)",
@@ -184,14 +186,22 @@ _PT = {
     "MesaDock backup": "Backup do MesaDock",
     "Choose the backup to restore": "Escolha o backup para restaurar",
     "Restore a backup...": "Restaurar um backup...",
-    "Replace the current docks, shortcuts and settings with this backup?\n\nWhat you have now is kept in the data folder, under backups.": "Substituir as docks, os atalhos e as configurações atuais por este backup?\n\nO que você tem agora fica guardado na pasta de dados, em backups.",
+    ("Replace the current docks, shortcuts and settings with this backup?\n\n"
+     "What you have now is kept in the data folder, under backups."): (
+        "Substituir as docks, os atalhos e as configurações atuais por este backup?\n\n"
+        "O que você tem agora fica guardado na pasta de dados, em backups."
+    ),
     "Rules": "Regras",
     "new desktop items. E.g. *.pdf, report*": "itens novos da área de trabalho. Ex.: *.pdf, relatorio*",
     "Tab...": "Aba...",
     "Rules saved": "Regras salvas",
     "Rules removed": "Regras removidas",
     "Back up...": "Fazer backup...",
-    "A backup holds every profile, dock, shortcut and setting. One is also made\nautomatically each day and the last 7 are kept in the data folder.": "O backup guarda todos os perfis, docks, atalhos e configurações. Um também é feito\nautomaticamente a cada dia, e os 7 últimos ficam na pasta de dados.",
+    ("A backup holds every profile, dock, shortcut and setting. One is also made\n"
+     "automatically each day and the last 7 are kept in the data folder."): (
+        "O backup guarda todos os perfis, docks, atalhos e configurações. "
+        "Um também é feito\nautomaticamente a cada dia, e os 7 últimos ficam na pasta de dados."
+    ),
     "All": "Todos",
     "Next profile": "Próximo perfil",
     "Name of the new tab:": "Nome da nova aba:",
