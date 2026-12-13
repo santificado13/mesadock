@@ -6,6 +6,12 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
 
 ## [Não lançado]
 
+### Corrigido
+- Docks salvos numa posição de uma tela que saiu (segundo monitor desligado ou
+  mudança de resolução/arranjo) ficavam vivos, porém invisíveis: o Gerenciador
+  abria e nenhum dock aparecia. Agora uma posição fora de todos os monitores
+  volta para a tela principal, uma tile ao lado da outra, e é salva assim.
+
 ## [1.2.1] - 2026-12-04
 
 ### Alterado

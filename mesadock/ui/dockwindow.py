@@ -48,6 +48,9 @@ class DockWindow:
         self.window.attributes("-topmost", False)
         self.window.configure(bg=theme.TRANSPARENT_KEY)
         x, y = self.position()
+        # Keep what was really used: a position saved on a display that is gone
+        # is corrected by position() and must be what gets saved next time.
+        self.folder.position = (int(x), int(y))
         self.window.geometry(str(size) + "x" + str(size) + "+" + str(x) + "+" + str(y))
         self.canvas = tk.Canvas(self.window, width=size, height=size, bg=theme.TRANSPARENT_KEY,
                                 highlightthickness=0, bd=0)
@@ -60,18 +63,63 @@ class DockWindow:
 
     # -- geometry ----------------------------------------------------------
     def _pixel_size(self) -> int:
-        scale = getattr(self.app.monitor_for(self.position()), "scale", 1.0) or 1.0
+        return self._tile_size(self.app.monitor_for(self.position()))
+
+    def _tile_size(self, monitor) -> int:
+        """Side of the square tile on one monitor, DPI included."""
+        scale = getattr(monitor, "scale", 1.0) or 1.0
         icon = self.folder.icon_size or self.app.store.settings.icon_size
         return int(max(48, min(160, round(icon * scale)))) + ICON_PAD * 2
 
     def position(self) -> tuple[int, int]:
         if self.folder.position:
-            return int(self.folder.position[0]), int(self.folder.position[1])
+            x, y = int(self.folder.position[0]), int(self.folder.position[1])
+            if self._on_a_monitor(x, y):
+                return x, y
+            # Saved on a display that is no longer here (second monitor
+            # unplugged, arrangement or resolution changed). Restoring that spot
+            # leaves the dock alive but invisible: the app looks dead with no
+            # docks at all. Bring it to the primary screen instead.
+            return self._fallback_position()
         monitor = self.app.primary_monitor()
         size = self.folder.icon_size or self.app.store.settings.icon_size
         x = monitor.work[0] + 24
         y = monitor.work[1] + 24 + size
         return int(x), int(y)
+
+    def _on_a_monitor(self, x: int, y: int) -> bool:
+        for monitor in self.app.monitors():
+            left, top, width, height = monitor.rect
+            if left <= x < left + width and top <= y < top + height:
+                return True
+        return False
+
+    def _fallback_position(self) -> tuple[int, int]:
+        """One tile apart on the primary screen, so recovered docks do not stack."""
+        monitor = self.app.primary_monitor()
+        step = self._tile_size(monitor) + 40
+        left, top, width, _height = monitor.work
+        per_row = max(1, (width - 48) // step)
+        try:
+            index = list(self.app.docks.values()).index(self)
+        except ValueError:
+            index = len(self.app.docks)
+        return (int(left + 24 + (index % per_row) * step),
+                int(top + 24 + (index // per_row) * step))
+
+    def restore_position(self) -> None:
+        """Re-place a dock whose saved display went away while the app was open."""
+        if not self.folder.position:
+            return
+        x, y = self.position()
+        if (int(self.folder.position[0]), int(self.folder.position[1])) == (x, y):
+            return
+        self.folder.position = (x, y)
+        try:
+            self.window.geometry("+" + str(x) + "+" + str(y))
+        except tk.TclError:
+            return
+        self.app.touch()
 
     def rect(self) -> tuple[int, int, int, int]:
         try:
@@ -104,6 +152,7 @@ class DockWindow:
             # sit_above_desktop shows the window (SWP_SHOWWINDOW); a dock hidden by
             # the user came back on screen 30 ms after it was created or refreshed.
             return
+        self.restore_position()
         if not self._on_desktop_layer():
             self._set_topmost(True)
             return

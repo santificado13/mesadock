@@ -576,3 +576,27 @@ def test_search_window_finds_and_launches(home, tk_available, monkeypatch):
         assert app.search is None
     finally:
         app.quit()
+
+
+def test_dock_saved_on_a_missing_monitor_comes_back_to_the_primary(home, tk_available):
+    """A second screen unplugged leaves saved negative positions. Restoring them
+    blindly kept the docks alive but invisible, and the app looked like it had
+    not opened at all."""
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+    from mesadock.ui.app import MesaDockApp
+
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="TV", style="grid", position=(-5000, -5000))]
+    store.save()
+    app = MesaDockApp(store=store)
+    app.start(minimized=True)
+    try:
+        dock = app.docks[store.profiles[0].folders[0].id]
+        left, top, width, height = app.primary_monitor().rect
+        x, y = dock.folder.position
+        assert left <= x < left + width
+        assert top <= y < top + height
+        assert dock.position() == (x, y)
+    finally:
+        app.quit()
