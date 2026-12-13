@@ -63,8 +63,8 @@ select = ["E", "W", "F", "I", "B", "UP"]
 [tool.mypy]
 python_version = "3.10"
 ignore_missing_imports = true
-# Os módulos de UI ainda não têm anotações completas; o gate cobre a lógica
-# (core, win32 e linha de comando) e cresce junto com a tipagem da interface.
+# Os mixins declaram o que esperam do app em AppBase/ManagerBase (dentro de
+# `if TYPE_CHECKING:`), então todo o pacote entra no gate.
 follow_imports = "silent"
 warn_unused_ignores = true
 

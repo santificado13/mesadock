@@ -7,10 +7,11 @@ import time
 import tkinter as tk
 
 from ..core.models import DockFolder
+from .app_base import AppBase
 from .panel import Panel
 
 
-class PanelsMixin:
+class PanelsMixin(AppBase):
     """Methods of ``MesaDockApp`` kept in this module."""
 
     # -- panels ------------------------------------------------------------
@@ -21,6 +22,10 @@ class PanelsMixin:
         dock = self.docks.get(folder.id)
         anchor = dock.rect() if dock is not None else (0, 0, 64, 64)
         monitor = self.monitor_for((anchor[0] + anchor[2] // 2, anchor[1] + anchor[3] // 2))
+
+        def forget_panel(_panel: Panel) -> None:
+            self.panels.pop(folder.id, None)
+
         panel = Panel(
             self,
             folder,
@@ -29,7 +34,7 @@ class PanelsMixin:
             on_launch=self.launch_item,
             on_edit=lambda f, item_id: self.open_manager(select=f.id, select_item=item_id),
             on_menu=self.show_panel_menu,
-            on_close=lambda p: self.panels.pop(folder.id, None),
+            on_close=forget_panel,
         )
         self.panels[folder.id] = panel
         self._redraw_dock(folder.id)  # a ring/fan panel hides the dock it covers

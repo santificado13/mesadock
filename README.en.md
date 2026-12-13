@@ -164,13 +164,13 @@ MesaDock **does not make any network requests**: it has no account, statistics, 
 
 ```powershell
 python -m pytest -q        # tests
-python -m pytest -q --cov=mesadock --cov-fail-under=67   # tests + coverage floor
+python -m pytest -q --cov=mesadock --cov-fail-under=80   # tests + coverage floor
 python -m ruff check mesadock tests tools launcher.py   # lint
-python -m mypy mesadock/core mesadock/win32 mesadock/cli.py mesadock/app_boot.py mesadock/__main__.py   # types
+python -m mypy mesadock   # types
 python tools/capture_screens.py --lang en               # regenerate the screenshots for this page
 ```
 
-The tests cover models, the five layouts, storage, archiving, rules, tabs, backup and restore, search, icon extraction and the real Tk interface. They never touch the real desktop: they run with `MESADOCK_NO_DESKTOP=1` and a temporary data folder. The GitHub CI runs lint, mypy and the tests (with a 67% coverage floor) on Windows with Python 3.12 and 3.14 on each push, and builds the exe for each release.
+The tests cover models, the five layouts, storage, archiving, rules, tabs, backup and restore, search, icon extraction and the real Tk interface. They never touch the real desktop: they run with `MESADOCK_NO_DESKTOP=1` and a temporary data folder. The GitHub CI runs lint, mypy and the tests (with an 80% coverage floor) on Windows with Python 3.12 and 3.14 on each push, and builds the exe for each release.
 
 The internal design is in [ARCHITECTURE](ARCHITECTURE.md) and the contribution guide is in [CONTRIBUTING](CONTRIBUTING.md).
 

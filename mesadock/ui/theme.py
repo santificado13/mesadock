@@ -62,7 +62,9 @@ def blend(colour_a: str, colour_b: str, amount: float) -> str:
     a = hex_to_rgb(colour_a)
     b = hex_to_rgb(colour_b)
     amount = max(0.0, min(1.0, amount))
-    return rgb_to_hex(tuple(int(a[i] + (b[i] - a[i]) * amount) for i in range(3)))
+    return rgb_to_hex((int(a[0] + (b[0] - a[0]) * amount),
+                       int(a[1] + (b[1] - a[1]) * amount),
+                       int(a[2] + (b[2] - a[2]) * amount)))
 
 
 def lighten(colour: str, amount: float = 0.12) -> str:
@@ -114,7 +116,7 @@ def apply_window_icon(window) -> None:
         pass
 
 
-def apply_ttk_theme(root) -> None:
+def apply_ttk_theme(root) -> ttk.Style:
     """Configure ttk widgets to match the dark MesaDock palette."""
     style = ttk.Style(root)
     try:

@@ -33,7 +33,7 @@ def mix(first, second, amount: float) -> tuple[int, int, int]:
 
 
 @functools.lru_cache(maxsize=64)
-def font(pixels: int, weight: str = "normal") -> ImageFont.ImageFont:
+def font(pixels: int, weight: str = "normal") -> ImageFont.BaseImageFont:
     """Segoe UI at a pixel size, falling back to Pillow's built-in font."""
     folder = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
     for name in _FONT_FILES.get(weight, _FONT_FILES["normal"]):
@@ -52,7 +52,7 @@ def points_to_pixels(points: float, dpi: float = 96.0) -> int:
     return max(6, int(round(points * dpi / 72.0)))
 
 
-def text_width(text: str, face: ImageFont.ImageFont) -> int:
+def text_width(text: str, face: ImageFont.BaseImageFont) -> int:
     return int(round(face.getlength(text or "")))
 
 
@@ -65,7 +65,7 @@ def dock_text_width(text: str, scale: float = 1.0) -> int:
     return text_width(text, font(points_to_pixels(9, 96.0 * factor), "semibold"))
 
 
-def fit_text(text: str, face: ImageFont.ImageFont, available: int) -> str:
+def fit_text(text: str, face: ImageFont.BaseImageFont, available: int) -> str:
     """Shorten ``text`` with an ellipsis until it fits ``available`` pixels."""
     text = (text or "").strip()
     if not text or text_width(text, face) <= available:
@@ -82,7 +82,7 @@ def shape(size: tuple[int, int], painter, scale: int = SUPERSAMPLE) -> Image.Ima
     width, height = max(1, int(size[0])), max(1, int(size[1]))
     big = Image.new("RGBA", (width * scale, height * scale), (0, 0, 0, 0))
     painter(ImageDraw.Draw(big), scale)
-    return big.resize((width, height), Image.LANCZOS)
+    return big.resize((width, height), Image.Resampling.LANCZOS)
 
 
 def rounded(size: tuple[int, int], box, radius: float, fill=None, outline=None, width: float = 1) -> Image.Image:
@@ -148,7 +148,7 @@ def paste_centre(target: Image.Image, picture: Image.Image, centre: tuple[float,
                            (max(0, -left), max(0, -top)))
 
 
-def draw_text(target: Image.Image, position: tuple[float, float], text: str, face: ImageFont.ImageFont,
+def draw_text(target: Image.Image, position: tuple[float, float], text: str, face: ImageFont.BaseImageFont,
               fill, anchor: str = "mm", halo=None) -> None:
     """Draw ``text``; ``halo`` (a colour) adds a thin outline around the letters,
     which keeps them readable on a see-through panel over a busy wallpaper."""

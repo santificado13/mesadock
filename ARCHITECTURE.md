@@ -165,14 +165,15 @@ ambiente de build.
   testes nunca mexem na área de trabalho real. Testes de Tk criam janelas de
   verdade e são pulados se o Tk não estiver disponível.
 - O CI (`.github/workflows/ci.yml`) roda em Windows com Python 3.12 e 3.14:
-  ruff (`E,W,F,I,B,UP`), mypy em `core`/`win32`/CLI e pytest com piso de
-  cobertura de 67%.
+  ruff (`E,W,F,I,B,UP`), mypy em todo o pacote e pytest com piso de
+  cobertura de 80%.
 - O job `smoke` gera o exe e roda `tools/smoke_exe.py`: `doctor`,
   `doctor --windows` e um boot real de GUI com `quit` pelo CLI. É o que pega
   módulo ou asset faltando no pacote antes da release.
-- A UI ainda não entra no mypy: mixins acessam atributos definidos em
-  `MesaDockApp`, e o gate cobre a lógica. Tipar a UI exigiria um protocolo
-  comum, trabalho previsto para depois.
+- A UI também entra no mypy. Os mixins herdam `AppBase`/`ManagerBase`
+  (`ui/app_base.py`, `ui/manager_base.py`), que declaram atributos e métodos
+  compartilhados dentro de `if TYPE_CHECKING:` — em runtime a classe é vazia,
+  então nada muda no app; para o mypy, cada mixin tem um contrato completo.
 
 ## Receitas rápidas
 

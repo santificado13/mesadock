@@ -69,12 +69,12 @@ class Panel:
         self.on_close = on_close
         self.window: tk.Toplevel | None = None
         self.canvas: tk.Canvas | None = None
-        self.layout = None
+        self.layout: layout_mod.Layout | None = None
         self.layout_origin: tuple[int, int] = (0, 0)
         self._hover_index = -1
         self._closing = False
         self._anim_job: str | None = None
-        self._hovered_items: list[tuple[int, int, int, int]] = []
+        self._hovered_items: list[tuple[float, float, int, int]] = []
         # Items shown right now (those of the selected tab) and where each tab
         # button sits, in window coordinates: (name, left, top, right, bottom).
         self._items: list[DockItem] = list(folder.items)
@@ -185,7 +185,7 @@ class Panel:
     def _tab_label(self, name: str) -> str:
         return name or tr("All")
 
-    def _add_tab_bar(self, layout, scale: float):
+    def _add_tab_bar(self, layout: layout_mod.Layout, scale: float) -> layout_mod.Layout:
         """Make room for the tab strip: a taller (and, if needed, wider) layout
         with every cell moved down, plus the box of each tab button."""
         face = self._font(8, "semibold")
@@ -235,7 +235,10 @@ class Panel:
             paint.draw_text(image, (centre[0], centre[1] - 1), self._tab_label(name), face, colour)
 
     def _window_size(self) -> tuple[int, int]:
-        return self.layout.width + SHADOW_PAD * 2, self.layout.height + SHADOW_PAD * 2
+        layout = self.layout
+        if layout is None:
+            return SHADOW_PAD * 2, SHADOW_PAD * 2
+        return layout.width + SHADOW_PAD * 2, layout.height + SHADOW_PAD * 2
 
     def _window_origin(self) -> tuple[int, int]:
         return self.layout_origin[0] - SHADOW_PAD, self.layout_origin[1] - SHADOW_PAD
@@ -243,15 +246,19 @@ class Panel:
     def _apply_geometry(self) -> None:
         width, height = self._window_size()
         x, y = self._window_origin()
-        self.window.geometry(str(width) + "x" + str(height) + "+" + str(x) + "+" + str(y))
+        if self.window is not None:
+            self.window.geometry(str(width) + "x" + str(height) + "+" + str(x) + "+" + str(y))
         if self.canvas is not None:
             self.canvas.configure(width=width, height=height)
 
     def _build(self, anchor_rect: tuple[int, int, int, int]) -> None:
         settings = self.app.store.settings
         self._make_layout()
+        layout = self.layout
+        if layout is None:
+            return
         self._anchor = anchor_rect
-        self.layout_origin = layout_mod.place_panel(anchor_rect, self.layout, self.monitor.work)
+        self.layout_origin = layout_mod.place_panel(anchor_rect, layout, self.monitor.work)
         window = tk.Toplevel(self.app.root)
         window.overrideredirect(True)
         window.attributes("-topmost", True)
@@ -327,8 +334,11 @@ class Panel:
         """Shadow plus card (or disc): everything that does not change on hover."""
         bg, border, _text = self._theme_colours()
         accent = self._accent()
+        layout = self.layout
+        if layout is None:
+            return Image.new("RGBA", self._window_size(), (0, 0, 0, 0))
         size = self._window_size()
-        width, height = self.layout.width, self.layout.height
+        width, height = layout.width, layout.height
         alpha = self._background_alpha()
         image = Image.new("RGBA", size, (0, 0, 0, 0))
         pad = SHADOW_PAD
@@ -390,6 +400,9 @@ class Panel:
         slow to follow the pointer. So the resting picture is painted once and
         kept; a hover only repaints the item under the pointer (and the ring hub).
         """
+        layout = self.layout
+        if layout is None:
+            return Image.new("RGBA", self._window_size(), (0, 0, 0, 0))
         if self._backdrop is None:
             self._backdrop = self._compose_backdrop()
             self._idle = None
@@ -404,7 +417,7 @@ class Panel:
                             self._font(8), paint.rgba(theme.TEXT_MUTED))
             return image
 
-        hub = self._ring_geometry() if self.layout.style == "ring" else None
+        hub = self._ring_geometry() if layout.style == "ring" else None
         if hub is not None and not hub[5]:
             hub = None
         if self._idle is None:
@@ -428,15 +441,21 @@ class Panel:
 
     def _restore(self, image: Image.Image, box) -> None:
         """Put the bare backdrop back inside ``box`` before repainting there."""
+        backdrop = self._backdrop
+        if backdrop is None:
+            return
         left, top = max(0, int(box[0])), max(0, int(box[1]))
         right, bottom = min(image.width, int(box[2]) + 1), min(image.height, int(box[3]) + 1)
         if right > left and bottom > top:
-            image.paste(self._backdrop.crop((left, top, right, bottom)), (left, top))
+            image.paste(backdrop.crop((left, top, right, bottom)), (left, top))
 
     def _label_width(self, centre_x: float, side: float) -> int:
         """Never wider than what fits between the item and the nearest side of the
         panel: a long name on the edge of a ring was cut off there."""
-        cell_width, _cell_height = self.layout.cell_size()
+        layout = self.layout
+        if layout is None:
+            return int(side)
+        cell_width, _cell_height = layout.cell_size()
         if not cell_width:
             cell_width = self._icon_size
         width, _height = self._window_size()
@@ -478,14 +497,17 @@ class Panel:
 
     def _ring_geometry(self) -> tuple[float, float, float, int, int, float]:
         """Hub centre (window coordinates), orbit, cell size and hub radius."""
-        width, height = self.layout.width, self.layout.height
+        layout = self.layout
+        if layout is None:
+            return SHADOW_PAD, SHADOW_PAD, 0.0, self._icon_size, self._icon_size, 0.0
+        width, height = layout.width, layout.height
         cx, cy = width / 2, height / 2
-        cell_w, cell_h = self.layout.cell_size()
+        cell_w, cell_h = layout.cell_size()
         if not cell_w or not cell_h:
             cell_w = cell_h = self._icon_size
-        if not self.layout.cells:
+        if not layout.cells:
             return cx + SHADOW_PAD, cy + SHADOW_PAD, 0.0, cell_w, cell_h, 0.0
-        cell_x, cell_y = self.layout.cells[0]
+        cell_x, cell_y = layout.cells[0]
         orbit = math.hypot(cell_x + cell_w / 2 - cx, cell_y + cell_h / 2 - cy)
         clearance = orbit - math.hypot(cell_w, cell_h) / 2
         hub_radius = min(clearance * 0.58, min(width, height) * 0.28)
@@ -553,8 +575,9 @@ class Panel:
         backdrop.alpha_composite(solid)
         photo = ImageTk.PhotoImage(backdrop)
         self._photos = [photo]
-        self.canvas.delete("all")
-        self.canvas.create_image(0, 0, image=photo, anchor="nw")
+        if self.canvas is not None:
+            self.canvas.delete("all")
+            self.canvas.create_image(0, 0, image=photo, anchor="nw")
         try:
             self.window.attributes("-alpha", max(0.0, min(1.0, self._opacity)))
         except tk.TclError:
@@ -591,8 +614,11 @@ class Panel:
     def _probe_pointer(self) -> None:
         if not self.is_alive():
             return
+        window = self.window
+        if window is None:
+            return
         try:
-            x, y = self.window.winfo_pointerxy()
+            x, y = window.winfo_pointerxy()
         except tk.TclError:
             return
         if self.contains_point(x, y):
@@ -712,8 +738,11 @@ class Panel:
         self._cancel_animation()
         self._icon_size = self._resolve_icon_size()
         self._make_layout()
+        layout = self.layout
+        if layout is None:
+            return
         self._anchor = self._anchor_rect()
-        self.layout_origin = layout_mod.place_panel(self._anchor, self.layout, self.monitor.work)
+        self.layout_origin = layout_mod.place_panel(self._anchor, layout, self.monitor.work)
         self._apply_geometry()
         self._hover_index = -1
         self._opacity = 1.0

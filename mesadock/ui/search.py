@@ -8,9 +8,11 @@ when it loses focus.
 from __future__ import annotations
 
 import tkinter as tk
+from typing import cast
 
 from ..core import search as search_mod
 from ..core.i18n import tr
+from ..core.models import DockFolder, DockItem
 from . import theme
 from .images import item_source
 
@@ -159,19 +161,23 @@ class SearchWindow:
         self._photos = []
         canvas.configure(height=max(1, len(self.hits) * ROW_HEIGHT + (8 if self.hits else 0)))
         for row, hit in enumerate(self.hits):
+            # core.search keeps its Hit fields as ``object`` so it stays free of
+            # the models module; here they are always a DockFolder and a DockItem.
+            item = cast("DockItem", hit.item)
+            dock = cast("DockFolder", hit.dock)
             top = row * ROW_HEIGHT
             if row == self.selected:
                 theme.rounded_rect(canvas, 8, top + 2, WIDTH - 8, top + ROW_HEIGHT - 2, radius=8,
                                    fill=theme.ACCENT_SOFT, outline="")
             try:
-                photo = self.app.images.photo(item_source(hit.item), ICON)
+                photo = self.app.images.photo(item_source(item), ICON)
                 self._photos.append(photo)
                 canvas.create_image(32, top + ROW_HEIGHT // 2, image=photo)
             except Exception:
                 pass
-            canvas.create_text(58, top + ROW_HEIGHT // 2, text=_clip(hit.item.name, 40), anchor="w",
+            canvas.create_text(58, top + ROW_HEIGHT // 2, text=_clip(item.name, 40), anchor="w",
                                fill=theme.TEXT, font=theme.font(11))
-            canvas.create_text(WIDTH - 20, top + ROW_HEIGHT // 2, text=_clip(hit.dock.name, 22), anchor="e",
+            canvas.create_text(WIDTH - 20, top + ROW_HEIGHT // 2, text=_clip(dock.name, 22), anchor="e",
                                fill=theme.TEXT_DIM, font=theme.font(9))
 
     def _row_at(self, y: int) -> int | None:

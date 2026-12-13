@@ -530,7 +530,7 @@ class DockWindow:
         box = layer.getbbox()
         if box:
             layer = layer.crop(box)
-        return layer.resize((diameter, diameter), Image.LANCZOS)
+        return layer.resize((diameter, diameter), Image.Resampling.LANCZOS)
 
     def refresh(self) -> None:
         """Re-read the dock (style, icon, item count) and redraw."""

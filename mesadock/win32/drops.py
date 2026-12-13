@@ -160,20 +160,22 @@ class DropWatcher:
             return
         down = button_down()
         x, y = cursor_pos()
-        target = self.hit_test(x, y) if down else None
+        # The dock under the pointer matters both while dragging (hover) and at
+        # the instant of the release (the drop). Deciding the target only while
+        # the button is held cleared it before the drop check, so on_drop never
+        # ran: a file dragged onto a dock highlighted it and then did nothing.
+        hover = self.hit_test(x, y)
+        target = hover if down else None
         if target is not self._target:
             if self._target is not None:
                 self.on_leave(self._target)
             self._target = target
             if target is not None:
                 self.on_enter(target)
-        if self._was_down and not down and self._target is not None:
+        if self._was_down and not down and hover is not None:
             paths = clipboard_files()
-            target_dock = self._target
-            self._target = None
-            self.on_leave(target_dock)
             if paths:
-                self.on_drop(target_dock, paths)
+                self.on_drop(hover, paths)
         self._was_down = down
         try:
             self._job = self.app.root.after(self.interval_ms, self._tick)

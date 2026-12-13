@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import cast
 
 from PIL import Image, ImageGrab
 
@@ -46,9 +47,12 @@ def grab_window(window, path: str | Path, pad: int = 4) -> Image.Image:
 
 def colour_stats(image: Image.Image, limit: int = 6) -> list[tuple[int, tuple[int, int, int]]]:
     """Most common colours, for assertions in the visual checks."""
-    colours = image.convert("RGB").getcolors(maxcolors=1_000_000) or []
+    # An RGB image yields (count, (r, g, b)); getcolors' union also covers the
+    # single-band modes, which cannot happen after convert("RGB").
+    colours = cast("list[tuple[int, tuple[int, int, int]]]",
+                   image.convert("RGB").getcolors(maxcolors=1_000_000) or [])
     colours.sort(reverse=True)
-    return [(count, rgb) for count, rgb in colours[:limit]]
+    return colours[:limit]
 
 
 def has_colour(image: Image.Image, rgb: tuple[int, int, int], tolerance: int = 8) -> int:
@@ -66,6 +70,6 @@ def has_colour(image: Image.Image, rgb: tuple[int, int, int], tolerance: int = 8
 
 def open_folder(path: str | Path) -> None:
     try:
-        os.startfile(str(path))  # type: ignore[attr-defined]
+        os.startfile(str(path))
     except (OSError, AttributeError):
         pass

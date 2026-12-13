@@ -73,7 +73,7 @@ class ImageCache:
         if disk.exists():
             try:
                 with Image.open(disk) as cached:
-                    return cached.convert("RGBA").resize((size, size), Image.LANCZOS)
+                    return cached.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
             except (OSError, ValueError):
                 pass
         image = self._render(source, size)
@@ -100,13 +100,13 @@ class ImageCache:
                 # Windows for the shell icon of the file.
                 try:
                     with Image.open(path) as opened:
-                        return opened.convert("RGBA").resize((size, size), Image.LANCZOS)
+                        return opened.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
                 except (OSError, ValueError):
                     pass
             if shell.is_image(path) and not path.lower().endswith(".ico"):
                 try:
                     with Image.open(path) as opened:
-                        return opened.convert("RGBA").resize((size, size), Image.LANCZOS)
+                        return opened.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
                 except (OSError, ValueError):
                     pass
             # Prefer the 256px jumbo icon and downscale it: asking Windows for a
@@ -120,16 +120,16 @@ class ImageCache:
                         import io
                         try:
                             with Image.open(io.BytesIO(payload)) as opened:
-                                return opened.convert("RGBA").resize((size, size), Image.LANCZOS)
+                                return opened.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
                         except (OSError, ValueError):
                             pass
                     try:
                         cropped = high_res.crop(bbox)
-                        return cropped.convert("RGBA").resize((size, size), Image.LANCZOS)
+                        return cropped.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
                     except (OSError, ValueError):
                         pass
                 try:
-                    return high_res.convert("RGBA").resize((size, size), Image.LANCZOS)
+                    return high_res.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
                 except (OSError, ValueError):
                     pass
             payload = shell.extract_icon_png(path, size)
@@ -137,7 +137,7 @@ class ImageCache:
                 import io
 
                 with Image.open(io.BytesIO(payload)) as opened:
-                    return opened.convert("RGBA").resize((size, size), Image.LANCZOS)
+                    return opened.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
             return icon_art.placeholder_icon(Path(path).suffix, size)
         return icon_art.placeholder_icon("", size)
 
@@ -213,7 +213,7 @@ def folder_source(folder) -> str:
     return "glyph:" + glyph + (":" + accent if accent in icon_art.ACCENTS else "")
 
 
-def prepare_canvas(window: tk.Misc, transparent_key: str) -> None:
+def prepare_canvas(window: tk.Toplevel, transparent_key: str) -> None:
     """Make the window background click-through outside the drawn panel."""
     try:
         window.wm_attributes("-transparentcolor", transparent_key)

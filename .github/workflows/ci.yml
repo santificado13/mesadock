@@ -32,10 +32,10 @@ jobs:
         run: python -m ruff check mesadock tests tools launcher.py
 
       - name: Tipos (mypy)
-        run: python -m mypy mesadock/core mesadock/win32 mesadock/cli.py mesadock/app_boot.py mesadock/__main__.py
+        run: python -m mypy mesadock
 
-      - name: Testes e cobertura (piso de 67%)
-        run: python -m pytest -q --cov=mesadock --cov-report=term --cov-fail-under=67
+      - name: Testes e cobertura (piso de 80%)
+        run: python -m pytest -q --cov=mesadock --cov-report=term --cov-fail-under=80
 
   smoke:
     name: Teste de fumaça do exe

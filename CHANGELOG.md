@@ -7,10 +7,14 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
 ## [Não lançado]
 
 ### Adicionado
-- Teste de fumaça do executável empacotado (`tools/smoke_exe.py`) e job `smoke`
+- Testes de fumaça do executável empacotado (`tools/smoke_exe.py`) e job `smoke`
   no CI: gera o exe, roda `doctor` e `doctor --windows`, abre a interface de
   verdade e a fecha por `quit`, tudo num `MESADOCK_HOME` temporário. Pega módulo
   ou asset faltando no pacote antes da release.
+- Testes das camadas nativas com dublês de ctypes e Tk: `probe`, `monitors`,
+  `desktop`, `drops`, `tray`, `dpi`, `capture`, `extras` e o handshake do
+  `app_boot`, sem tocar na área de trabalho real. A cobertura subiu de 68,7%
+  para 82,7% e os 304 testes viraram 531.
 - `ARCHITECTURE.md` (boot, handshake do CLI, dados, coordenadas por monitor,
   threads e empacotamento) e `CONTRIBUTING.md` (ambiente, comandos, testes,
   estilo, commits e dados pessoais).
@@ -34,6 +38,10 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
   (guardando a anterior até a nova abrir), reabre e lista os docks.
 
 ### Corrigido
+- Soltar arquivos sobre uma dock não fazia nada: o `DropWatcher` zerava o alvo
+  antes de checar a soltura, então o ramo que lê a área de transferência e
+  adiciona os arquivos nunca rodava. Agora o alvo é lido no instante da soltura
+  e os arquivos entram na dock.
 - Docks salvos numa posição de uma tela que saiu (segundo monitor desligado ou
   mudança de resolução/arranjo) ficavam vivos, porém invisíveis: o Gerenciador
   abria e nenhum dock aparecia. Agora uma posição fora de todos os monitores
@@ -56,9 +64,14 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
   vida, monitores, bandeja) com `app_docks`, `app_portals`, `app_desktop`,
   `app_panels` e `app_profiles`; `ui/manager.py` com `manager_docks` e
   `manager_settings`. Nenhum comportamento mudou.
-- O CI ganhou piso de cobertura de 67%, verificação de tipos (mypy) sobre
+- O CI ganhou piso de cobertura de 80%, verificação de tipos (mypy) sobre
   `core`, `win32` e linha de comando, e o ruff passou a cobrir também imports
   fora de ordem, armadilhas comuns e sintaxe moderna do Python 3.10.
+- A interface entrou no mypy: os mixins declaram o que esperam do app em
+  `AppBase`/`ManagerBase` (dentro de `if TYPE_CHECKING:`, sem efeito em
+  runtime), as lambdas que capturavam valores viraram `functools.partial` e o
+  `Image.LANCZOS` deu lugar a `Image.Resampling.LANCZOS`. Nenhuma mudança de
+  comportamento.
 
 ## [1.2.1] - 2026-12-04
 

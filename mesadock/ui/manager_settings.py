@@ -5,15 +5,17 @@ from __future__ import annotations
 import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+from typing import Any
 
 from .. import __version__
 from ..core import paths
 from ..core.i18n import tr
 from . import theme
+from .manager_base import ManagerBase
 from .manager_common import _ask_string
 
 
-class SettingsTabMixin:
+class SettingsTabMixin(ManagerBase):
     """Methods of ``ManagerWindow`` kept in this module."""
 
     def _on_profile_changed(self, _event=None) -> None:
@@ -70,7 +72,7 @@ class SettingsTabMixin:
         canvas.create_window((0, 0), window=inner, anchor="nw")
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
 
-        pad = {"padx": 18, "pady": (14, 4)}
+        pad: dict[str, Any] = {"padx": 18, "pady": (14, 4)}
 
         def section(title: str) -> tk.Frame:
             tk.Label(inner, text=tr(title).upper(), bg=theme.BG_ELEVATED, fg=theme.TEXT_DIM,

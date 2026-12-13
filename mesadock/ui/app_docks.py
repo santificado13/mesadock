@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import tkinter as tk
+from functools import partial
 from pathlib import Path
 
 from ..core import archive as archive_mod
@@ -12,9 +13,10 @@ from ..core import rules as rules_mod
 from ..core.i18n import tr
 from ..core.models import DockFolder, DockItem
 from ..win32 import desktop, shell
+from .app_base import AppBase
 
 
-class DocksMixin:
+class DocksMixin(AppBase):
     """Methods of ``MesaDockApp`` kept in this module."""
 
     # -- docks -------------------------------------------------------------
@@ -133,7 +135,7 @@ class DocksMixin:
         """File an item under a tab of its dock ("" takes it out of any tab)."""
         folder = self.store.folder_by_id(folder_id)
         item = folder.item_by_id(item_id) if folder is not None else None
-        if item is None:
+        if folder is None or item is None:
             return
         item.tab = " ".join((tab or "").split())[:24]
         self._tidy_tabs(folder)
@@ -166,9 +168,10 @@ class DocksMixin:
         from tkinter import simpledialog
 
         folder = self.store.folder_by_id(folder_id)
-        items = [folder.item_by_id(i) for i in item_ids] if folder is not None else []
-        items = [item for item in items if item is not None]
-        if not items:
+        found: list[DockItem] = [item for item in
+                                 ([folder.item_by_id(i) for i in item_ids] if folder is not None else [])
+                                 if item is not None]
+        if folder is None or not found:
             return
         hint = tr("Name of the new tab:")
         if folder.tabs:
@@ -176,7 +179,7 @@ class DocksMixin:
         with self.hold_panels():
             name = simpledialog.askstring(tr("Tab"), hint, parent=parent or self.root)
         if name and name.strip():
-            self.set_items_tab(folder_id, [item.id for item in items], name)
+            self.set_items_tab(folder_id, [item.id for item in found], name)
 
     def set_items_tab(self, folder_id: str, item_ids: list[str], tab: str) -> None:
         """File several items under one tab at once (\"\" takes them out of any tab)."""
@@ -278,7 +281,7 @@ class DocksMixin:
 
         folder = self.store.folder_by_id(folder_id)
         item = folder.item_by_id(item_id) if folder is not None else None
-        if item is None:
+        if folder is None or item is None:
             return False
         old = item.icon
         if source:
@@ -353,7 +356,7 @@ class DocksMixin:
             logging.getLogger("mesadock").info("add: scheduling notify (deferred)")
             _msg = str(added) + (tr(" item added") if added == 1 else tr(" items added"))
             try:
-                self.root.after(0, lambda m=_msg: self.notify(m))
+                self.root.after(0, partial(self.notify, _msg))
             except tk.TclError:
                 self.notify(_msg)
             logging.getLogger("mesadock").info("add: add_paths_to_dock done")

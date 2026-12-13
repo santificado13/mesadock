@@ -6,7 +6,10 @@ read from, so every change here is reflected on the desktop immediately.
 from __future__ import annotations
 
 import tkinter as tk
+from functools import partial
 from tkinter import ttk
+
+from PIL import ImageTk
 
 from ..core import i18n
 from ..core.i18n import tr
@@ -29,12 +32,12 @@ class ManagerWindow(DockTabMixin, SettingsTabMixin):
         self.selected_id = select
         self.selected_item_id = select_item
         self._closed = False
-        self._photos: list = []
+        self._photos: list[ImageTk.PhotoImage] = []
         self._row_widgets: dict[str, dict] = {}
         self._style_buttons: dict[str, tk.Button] = {}
         self._accent_swatches: dict[str, tk.Canvas] = {}
         self._size_buttons: dict[str, tk.Button] = {}
-        self._status_job = None
+        self._status_job: str | None = None
         self._drag_item_id: str | None = None
 
         self.window = tk.Toplevel(app.root)
@@ -148,7 +151,7 @@ class ManagerWindow(DockTabMixin, SettingsTabMixin):
                 padx=8,
                 pady=2,
                 cursor="hand2",
-                command=lambda c=code: self._switch_lang(c),
+                command=partial(self._switch_lang, code),
             )
             btn.pack(side="left", padx=1)
 

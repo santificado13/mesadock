@@ -5,13 +5,15 @@ from __future__ import annotations
 import logging
 import os
 import time
+from functools import partial
 
 from ..core import archive as archive_mod
 from ..core import rules as rules_mod
 from ..win32 import desktop, desktop_enabled
+from .app_base import AppBase
 
 
-class DesktopMixin:
+class DesktopMixin(AppBase):
     """Methods of ``MesaDockApp`` kept in this module."""
 
     # -- automatic rules ----------------------------------------------------
@@ -72,7 +74,7 @@ class DesktopMixin:
         for path in [p for p in self._desktop_pending if p not in current]:
             del self._desktop_pending[path]
         if ready:
-            self._enqueue_tk(lambda found=ready: self._desktop_arrivals(found))
+            self._enqueue_tk(partial(self._desktop_arrivals, ready))
 
     DOWNLOAD_SUFFIXES = (".crdownload", ".part", ".partial", ".download", ".opdownload", ".tmp")
 

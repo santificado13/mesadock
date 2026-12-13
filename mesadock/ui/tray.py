@@ -10,10 +10,15 @@ from __future__ import annotations
 import ctypes
 import tkinter as tk
 from ctypes import wintypes
+from functools import partial
+from typing import TYPE_CHECKING, Any
 
 from ..core.i18n import tr
 from ..core.ipc import TRAY_WINDOW_CLASS, TRAY_WINDOW_TITLE, WM_QUIT_APP, WM_RESET_POSITIONS, WM_SHOW_MANAGER
 from . import theme
+
+if TYPE_CHECKING:
+    from .app import MesaDockApp
 
 WM_USER = 0x0400
 WM_TRAYICON = WM_USER + 20
@@ -181,14 +186,14 @@ class TrayIcon:
     Messages are pumped by the Tk main loop via root.after().
     """
 
-    def __init__(self, app, icon_path: str | None = None) -> None:
+    def __init__(self, app: MesaDockApp, icon_path: str | None = None) -> None:
         self.app = app
         self.icon_path = icon_path
         self._hwnd = 0
         self._running = False
         self._error: str | None = None
         self._pump_job: str | None = None
-        self._wndproc_ref = None  # keep callback alive
+        self._wndproc_ref: Any = None  # ctypes callback, kept alive
         self._taskbar_created = 0  # broadcast when Explorer (re)starts
         self.hotkey_registered = False
         self.hotkeys: set[int] = set()
@@ -443,7 +448,7 @@ class TrayIcon:
                                borderwidth=0, font=theme.font(9))
             for index, profile in enumerate(self.app.store.profiles):
                 profiles.add_command(label=profile.name,
-                                     command=lambda i=index: self.app.switch_profile(i))
+                                     command=partial(self.app.switch_profile, index))
             if len(self.app.store.profiles) > 1:
                 profiles.add_separator()
                 profiles.add_command(label=tr("Next profile"), accelerator=key(5),

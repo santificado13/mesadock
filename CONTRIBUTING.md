@@ -19,9 +19,9 @@ python -m venv .venv
 
 ```powershell
 python -m pytest -q                     # testes
-python -m pytest -q --cov=mesadock --cov-fail-under=67   # testes + cobertura
+python -m pytest -q --cov=mesadock --cov-fail-under=80   # testes + cobertura
 python -m ruff check mesadock tests tools launcher.py    # lint
-python -m mypy mesadock/core mesadock/win32 mesadock/cli.py mesadock/app_boot.py mesadock/__main__.py
+python -m mypy mesadock
 python tools/capture_screens.py --lang pt                # refaz as fotos do README
 ```
 

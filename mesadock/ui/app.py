@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import logging
 import queue
+import threading
 import time
 import tkinter as tk
+from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ..core import archive as archive_mod
@@ -14,6 +17,7 @@ from ..core.ipc import REQUEST_MAX_AGE
 from ..core.models import DockFolder, DockItem
 from ..core.store import Store
 from ..win32 import desktop, desktop_enabled, monitors, shell
+from ..win32.monitors import Monitor
 from . import theme
 from .app_desktop import DesktopMixin
 from .app_docks import DocksMixin
@@ -24,7 +28,11 @@ from .images import ImageCache
 from .panel import Panel
 
 if TYPE_CHECKING:
+    from ..win32.drops import DropWatcher
     from .dockwindow import DockWindow
+    from .manager import ManagerWindow
+    from .search import SearchWindow
+    from .tray import TrayIcon
 
 
 class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesMixin):
@@ -43,9 +51,12 @@ class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesM
         self.images = ImageCache()
         self.docks: dict[str, DockWindow] = {}
         self.panels: dict[str, Panel] = {}
-        self.manager = None
-        self.tray = None
-        self._tk_queue = queue.Queue()
+        self.manager: ManagerWindow | None = None
+        self.tray: TrayIcon | None = None
+        self.search: SearchWindow | None = None
+        self._drop_watcher: DropWatcher | None = None
+        self._tk_queue: queue.Queue[Callable[[], None]] = queue.Queue()
+        self._save_job: str | None = None
         self._pointer_job: str | None = None
         self._open_timer: str | None = None
         self._close_timer: str | None = None
@@ -53,17 +64,17 @@ class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesM
         self._last_pointer = (0, 0)
         self._last_pressed = 0.0
         self._running = True
-        self._monitor_cache: list = []
+        self._monitor_cache: list[Monitor] = []
         self._monitor_cache_at = 0.0
+        self._monitor_signature_value: tuple | None = None
         self.peek_active = False
         self.docks_hidden = False
         # >0 while a context menu or a dialog opened from a dock is on screen:
         # the pointer is then over that menu/dialog, not over the panel, and the
         # auto-close used to shut the panel in the middle of choosing a tab.
         self._held = 0
-        self.search = None
         self._portal_signatures: dict[str, tuple] = {}
-        self._portal_thread = None
+        self._portal_thread: threading.Thread | None = None
         self._lbutton_down = False
         self._last_desktop_click: tuple[float, int, int] | None = None
         # Desktop watcher for the automatic rules (worker thread only, except the flag)
@@ -77,24 +88,24 @@ class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesM
         self.background_watch = True
 
     # -- monitors ----------------------------------------------------------
-    def monitors(self, refresh: bool = False):
+    def monitors(self, refresh: bool = False) -> list[Monitor]:
         now = time.monotonic()
         if refresh or not self._monitor_cache or now - self._monitor_cache_at > 15:
             self._monitor_cache = monitors.list_monitors()
             self._monitor_cache_at = now
         return self._monitor_cache
 
-    def primary_monitor(self):
+    def primary_monitor(self) -> Monitor:
         return self.monitors()[0]
 
-    def monitor_for(self, point: tuple[int, int]):
+    def monitor_for(self, point: tuple[int, int]) -> Monitor:
         for monitor in self.monitors():
             left, top, width, height = monitor.rect
             if left <= point[0] < left + width and top <= point[1] < top + height:
                 return monitor
         return self.primary_monitor()
 
-    def monitor_by_name(self, name: str):
+    def monitor_by_name(self, name: str) -> Monitor | None:
         """The connected monitor with this stored name, or None."""
         if not name:
             return None
@@ -103,7 +114,7 @@ class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesM
                 return monitor
         return None
 
-    def folder_monitor(self, folder: DockFolder):
+    def folder_monitor(self, folder: DockFolder) -> Monitor:
         """Monitor a dock belongs to: its remembered one, or where it now is."""
         monitor = self.monitor_by_name(folder.monitor) if folder.monitor else None
         if monitor is not None:
@@ -112,7 +123,7 @@ class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesM
             return self.monitor_for((int(folder.position[0]), int(folder.position[1])))
         return self.primary_monitor()
 
-    def icon_cell(self, monitor) -> tuple[int, int]:
+    def icon_cell(self, monitor: Monitor) -> tuple[int, int]:
         return desktop.icon_grid_cell(monitor)
 
     # -- cross-thread Tk marshalling ---------------------------------------
@@ -305,9 +316,10 @@ class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesM
     # -- persistence -------------------------------------------------------
     def touch(self) -> None:
         self.store.dirty = True
-        if getattr(self, "_save_job", None):
+        job = self._save_job
+        if job is not None:
             try:
-                self.root.after_cancel(self._save_job)
+                self.root.after_cancel(job)
             except tk.TclError:
                 pass
         self._save_job = self.root.after(800, self.save)
@@ -533,7 +545,8 @@ class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesM
         menu.add_command(label=tr("Open Manager"), command=lambda: self.open_manager(select=folder.id))
         menu.add_separator()
         for style, label in (("grid", "Grid"), ("column", "Column"), ("row", "Row"), ("fan", "Fan"), ("ring", "Ring")):
-            menu.add_command(label=tr("Style: ") + tr(label), command=lambda s=style: self.set_dock_style(folder.id, s))
+            menu.add_command(label=tr("Style: ") + tr(label),
+                             command=partial(self.set_dock_style, folder.id, style))
         menu.add_separator()
         if folder.portal:
             menu.add_command(label=tr("Open folder"), command=lambda: self.open_portal_folder(folder))
@@ -615,7 +628,7 @@ class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesM
         current = {item.tab for item in items}
         for tab in folder.tabs:
             tabs.add_command(label=("\u2713 " if current == {tab} else "   ") + tab,
-                             command=lambda name=tab: self.set_items_tab(folder.id, ids, name))
+                             command=partial(self.set_items_tab, folder.id, ids, tab))
         if folder.tabs:
             tabs.add_separator()
         tabs.add_command(label=tr("New tab..."), command=lambda: self.prompt_items_tab(folder.id, ids))
@@ -696,8 +709,12 @@ class MesaDockApp(DocksMixin, PortalsMixin, DesktopMixin, PanelsMixin, ProfilesM
         # The Manager may be closed again within those 50 ms (self.manager is then
         # None), so the callback keeps its own reference and checks it is alive.
         manager = self.manager
-        if hasattr(manager, 'window'):
-            self.root.after(50, lambda: manager.is_alive() and self._apply_win11_effects(manager.window))
+        if manager is not None:
+            def refresh_effects() -> None:
+                if manager.is_alive():
+                    self._apply_win11_effects(manager.window)
+
+            self.root.after(50, refresh_effects)
 
     def closed_manager(self) -> None:
         self.manager = None

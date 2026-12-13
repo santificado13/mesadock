@@ -164,13 +164,13 @@ O MesaDock **não faz nenhuma requisição de rede**: não tem conta, estatísti
 
 ```powershell
 python -m pytest -q        # testes
-python -m pytest -q --cov=mesadock --cov-fail-under=67   # testes + piso de cobertura
+python -m pytest -q --cov=mesadock --cov-fail-under=80   # testes + piso de cobertura
 python -m ruff check mesadock tests tools launcher.py   # lint
-python -m mypy mesadock/core mesadock/win32 mesadock/cli.py mesadock/app_boot.py mesadock/__main__.py   # tipos
+python -m mypy mesadock   # tipos
 python tools/capture_screens.py --lang pt               # refaz as fotos desta página
 ```
 
-Os testes cobrem modelos, os cinco layouts, o armazenamento, o arquivamento, as regras, as abas, o backup e a restauração, a busca, a extração de ícones e a interface real em Tk. Eles nunca mexem na área de trabalho de verdade: rodam com `MESADOCK_NO_DESKTOP=1` e uma pasta de dados temporária. O CI do GitHub roda o lint, o mypy e os testes (com piso de cobertura de 67%) no Windows com Python 3.12 e 3.14 a cada envio, e gera o exe a cada versão.
+Os testes cobrem modelos, os cinco layouts, o armazenamento, o arquivamento, as regras, as abas, o backup e a restauração, a busca, a extração de ícones e a interface real em Tk. Eles nunca mexem na área de trabalho de verdade: rodam com `MESADOCK_NO_DESKTOP=1` e uma pasta de dados temporária. O CI do GitHub roda o lint, o mypy e os testes (com piso de cobertura de 80%) no Windows com Python 3.12 e 3.14 a cada envio, e gera o exe a cada versão.
 
 O desenho interno está em [ARCHITECTURE](ARCHITECTURE.md) e o guia para contribuir está em [CONTRIBUTING](CONTRIBUTING.md).
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from functools import partial
 from pathlib import Path
 
 from .. import __version__
@@ -12,9 +13,10 @@ from ..core import portal as portal_mod
 from ..core.i18n import tr
 from ..core.models import DockFolder
 from ..win32 import shell
+from .app_base import AppBase
 
 
-class PortalsMixin:
+class PortalsMixin(AppBase):
     """Methods of ``MesaDockApp`` kept in this module."""
 
     # -- folder portals ----------------------------------------------------
@@ -104,7 +106,7 @@ class PortalsMixin:
                 except Exception as exc:  # one bad path must not stop the watcher
                     log.warning("portal: could not read %s: %s", path, exc)
                     continue
-                self._enqueue_tk(lambda i=folder_id, p=path, s=current, e=entries: self._portal_changed(i, p, s, e))
+                self._enqueue_tk(partial(self._portal_changed, folder_id, path, current, entries))
             for _ in range(25):  # 2.5 s, in slices so quitting is not held up
                 if not self._running:
                     return

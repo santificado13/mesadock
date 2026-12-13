@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+from functools import partial
 from tkinter import filedialog, messagebox, ttk
 
 from ..core import archive as archive_mod
@@ -11,10 +12,11 @@ from ..core.i18n import tr
 from ..core.models import DOCK_STYLE_LABELS, DOCK_STYLES
 from . import theme
 from .images import folder_source, item_source
+from .manager_base import ManagerBase
 from .manager_common import _ask_string, classify_target, shorten_target
 
 
-class DockTabMixin:
+class DockTabMixin(ManagerBase):
     """Methods of ``ManagerWindow`` kept in this module."""
 
     def _build_dock_tab(self) -> None:
@@ -77,7 +79,7 @@ class DockTabMixin:
                 pady=4,
                 font=theme.font(9),
                 cursor="hand2",
-                command=lambda s=style_key: self._on_style_button_clicked(s),
+                command=partial(self._on_style_button_clicked, style_key),
             )
             btn.pack(side="left", padx=1, pady=1)
             self._style_buttons[style_key] = btn
@@ -92,7 +94,7 @@ class DockTabMixin:
             swatch = tk.Canvas(look, width=22, height=22, bg=theme.BG_ELEVATED, highlightthickness=0,
                                bd=0, cursor="hand2")
             swatch.pack(side="left", padx=2)
-            swatch.bind("<Button-1>", lambda _e, key=accent_key: self._on_accent_clicked(key))
+            swatch.bind("<Button-1>", partial(self._on_accent_clicked, accent_key))
             self._accent_swatches[accent_key] = swatch
 
         tk.Label(look, text=tr("Size") + ":", bg=theme.BG_ELEVATED, fg=theme.TEXT_MUTED,
@@ -103,7 +105,7 @@ class DockTabMixin:
         for size_key, size_label in (("small", "Small"), ("medium", "Medium"), ("large", "Large")):
             size_btn = tk.Button(size_seg, text=tr(size_label), relief="flat", bd=0, padx=10, pady=4,
                                  font=theme.font(9), cursor="hand2",
-                                 command=lambda key=size_key: self._on_size_clicked(key))
+                                 command=partial(self._on_size_clicked, size_key))
             size_btn.pack(side="left", padx=1, pady=1)
             self._size_buttons[size_key] = size_btn
 
@@ -251,7 +253,7 @@ class DockTabMixin:
     def _selected_folder(self):
         return self.app.store.folder_by_id(self.selected_id or "")
 
-    def _on_accent_clicked(self, accent: str) -> None:
+    def _on_accent_clicked(self, accent: str, _event: object = None) -> None:
         folder = self._selected_folder()
         if folder is not None:
             self.app.set_dock_look(folder.id, accent=accent)
@@ -318,7 +320,7 @@ class DockTabMixin:
                 self._photos.append(photo)
                 icon = tk.Label(row, image=photo, bg=theme.BG_SIDEBAR)
                 icon.pack(side="left", padx=(8, 8), pady=6)
-                icon.bind("<Button-1>", lambda _e, fid=folder.id: self.select_folder(fid))
+                icon.bind("<Button-1>", partial(self.select_folder, folder.id))
             except Exception:
                 icon = None
 
@@ -342,7 +344,7 @@ class DockTabMixin:
             pill.pack(side="right", padx=(4, 8))
 
             for widget in (row, text, name, meta, pill):
-                widget.bind("<Button-1>", lambda _e, fid=folder.id: self.select_folder(fid))
+                widget.bind("<Button-1>", partial(self.select_folder, folder.id))
 
             self._row_widgets[folder.id] = {
                 "row": row,
@@ -378,7 +380,7 @@ class DockTabMixin:
                 widgets["pill"].configure(bg=theme.BG_INPUT if count else theme.BG_SIDEBAR,
                                           fg=theme.ACCENT if count else theme.TEXT_DIM)
 
-    def select_folder(self, folder_id: str | None) -> None:
+    def select_folder(self, folder_id: str | None, _event: object = None) -> None:
         if folder_id is None:
             return
         folder = self.app.store.folder_by_id(folder_id)

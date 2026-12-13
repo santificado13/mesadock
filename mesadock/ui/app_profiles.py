@@ -10,9 +10,10 @@ from ..core import backup as backup_mod
 from ..core.i18n import set_lang, tr
 from ..core.store import Store
 from ..win32 import shell
+from .app_base import AppBase
 
 
-class ProfilesMixin:
+class ProfilesMixin(AppBase):
     """Methods of ``MesaDockApp`` kept in this module."""
 
     # -- backup ---------------------------------------------------------------
