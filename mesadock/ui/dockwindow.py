@@ -43,6 +43,9 @@ class DockWindow:
         # None = not tried yet, True = per-pixel alpha works, False = colour-key fallback
         self._layered: bool | None = None
         self._image: Image.Image | None = None
+        # Before the per-monitor memory existed, only the absolute position was
+        # stored. Learn monitor+offset from it before placing this window.
+        self._learn_memory_from_position()
         size = self._pixel_size()
         self.window = tk.Toplevel(app.root)
         self.window.overrideredirect(True)
@@ -52,9 +55,6 @@ class DockWindow:
         self.window.attributes("-topmost", False)
         self.window.configure(bg=theme.TRANSPARENT_KEY)
         x, y = self.position()
-        # Keep what was really used: a position saved on a display that is gone
-        # is corrected by position() and must be what gets saved next time.
-        self.folder.position = (int(x), int(y))
         self.window.geometry(str(size) + "x" + str(size) + "+" + str(x) + "+" + str(y))
         self.canvas = tk.Canvas(self.window, width=size, height=size, bg=theme.TRANSPARENT_KEY,
                                 highlightthickness=0, bd=0)
@@ -66,6 +66,30 @@ class DockWindow:
         self.app.root.after(900, self._watch_desktop_layer)
 
     # -- geometry ----------------------------------------------------------
+    def _learn_memory_from_position(self) -> None:
+        """Learn monitor+offset from a store that only saved an absolute position.
+
+        Runs before every restore, not only when the dock is created: a store
+        written before the memory existed can boot with that screen unplugged,
+        and only learn the association once the screen is back. When the point
+        falls on exactly one screen the association is safe; duplicated
+        ("clone") displays put the same pixel on two screens, so no monitor is
+        guessed and the dock keeps following the absolute position as before.
+        """
+        if self.folder.offset is not None:
+            return
+        stored = self.folder.position
+        if not stored:
+            return
+        stored_x, stored_y = int(stored[0]), int(stored[1])
+        matches = [monitor for monitor in self.app.monitors()
+                   if layout_mod.contains(monitor.rect, stored_x, stored_y)]
+        if len(matches) == 1 and matches[0].name:
+            monitor = matches[0]
+            self.folder.monitor = monitor.name
+            self.folder.offset = (stored_x - monitor.rect[0], stored_y - monitor.rect[1])
+            self.app.touch()
+
     def _pixel_size(self) -> int:
         return self._tile_size(self.app.monitor_for(self.position()))
 
@@ -75,25 +99,48 @@ class DockWindow:
         return layout_mod.tile_size(icon, getattr(monitor, "scale", 1.0) or 1.0, ICON_PAD * 2)
 
     def position(self) -> tuple[int, int]:
+        preferred = self.preferred_position()
+        if preferred is not None:
+            return preferred
         if self.folder.position:
             x, y = int(self.folder.position[0]), int(self.folder.position[1])
             if self._on_a_monitor(x, y):
                 return x, y
             # Saved on a display that is no longer here (second monitor
             # unplugged, arrangement or resolution changed). Restoring that spot
-            # leaves the dock alive but invisible: the app looks dead with no
-            # docks at all. Bring it to the primary screen instead.
-            return self._fallback_position()
-        monitor = self.app.primary_monitor()
-        size = self.folder.icon_size or self.app.store.settings.icon_size
-        x = monitor.work[0] + 24
-        y = monitor.work[1] + 24 + size
-        return int(x), int(y)
+            # leaves the dock alive but invisible: show it on the primary screen
+            # instead. monitor+offset are kept, so it goes back by itself when
+            # that display returns.
+        return self._fallback_position()
+
+    def preferred_position(self) -> tuple[int, int] | None:
+        """Where the dock belongs (its monitor and offset), if that screen is here."""
+        if not self.folder.monitor or self.folder.offset is None:
+            return None
+        monitor = self.app.monitor_by_name(self.folder.monitor)
+        if monitor is None:
+            return None
+        x = monitor.rect[0] + int(self.folder.offset[0])
+        y = monitor.rect[1] + int(self.folder.offset[1])
+        # The whole window (label included), the same box move_to clamps: a
+        # resolution or DPI change must not leave the name hanging off the
+        # screen. Built here without _dock_width()/_label_height(), which ask
+        # position() and would recurse into this method.
+        scale = getattr(monitor, "scale", 1.0) or 1.0
+        icon = self.folder.icon_size or self.app.store.settings.icon_size
+        name = (self.folder.name or "").strip()
+        width = paint.dock_text_width(name, scale) if name else 0
+        tile = self._tile_size(monitor)
+        span = max(tile, layout_mod.dock_span(icon, width, scale, ICON_PAD * 2))
+        height = tile + (int(22 * scale) if name else 0)
+        return layout_mod.clamp_to_monitor((x, y, span, height), monitor.rect)
 
     def _on_a_monitor(self, x: int, y: int) -> bool:
+        """True when the dock window overlaps any connected display."""
+        side = self._tile_size(self.app.primary_monitor())
         for monitor in self.app.monitors():
             left, top, width, height = monitor.rect
-            if left <= x < left + width and top <= y < top + height:
+            if x < left + width and x + side > left and y < top + height and y + side > top:
                 return True
         return False
 
@@ -120,21 +167,33 @@ class DockWindow:
 
     def place_at(self, x: int, y: int) -> None:
         """Move the dock to a screen point and remember it, without snapping."""
-        self.folder.position = (int(x), int(y))
+        x, y = int(x), int(y)
+        monitor = self.app.monitor_for((x, y))
+        self.folder.position = (x, y)
+        self.folder.monitor = monitor.name
+        self.folder.offset = (x - monitor.rect[0], y - monitor.rect[1])
         try:
-            self.window.geometry("+" + str(int(x)) + "+" + str(int(y)))
+            self.window.geometry("+" + str(x) + "+" + str(y))
         except tk.TclError:
             return
         self.app.touch()
 
     def restore_position(self) -> None:
-        """Re-place a dock whose saved display went away while the app was open."""
-        if not self.folder.position:
-            return
+        """Follow the remembered display, keeping the memory when it is gone.
+
+        When monitor+offset point at a display that is not connected, position()
+        shows the dock on the primary screen without overwriting the memory, so
+        it goes back by itself when the display returns (watch_monitors calls
+        this on every change).
+        """
+        self._learn_memory_from_position()
         x, y = self.position()
-        if (int(self.folder.position[0]), int(self.folder.position[1])) == (x, y):
-            return
-        self.place_at(x, y)
+        try:
+            if (self.window.winfo_rootx(), self.window.winfo_rooty()) == (x, y):
+                return
+            self.window.geometry("+" + str(x) + "+" + str(y))
+        except tk.TclError:
+            pass
 
     def rect(self) -> tuple[int, int, int, int]:
         try:
@@ -146,17 +205,24 @@ class DockWindow:
             return x, y, size, size
 
     def move_to(self, x: int, y: int, snap: bool = True) -> None:
+        width, size = self._dock_width(), self._pixel_size()
+        height = size + (self._label_height() if self._label_text() else 0)
+        monitor = self.app.monitor_for((int(x + width / 2), int(y + size / 2)))
         if snap and self.app.store.settings.snap_to_grid:
             # Align the centre of the tile, not the window: the window is as wide as
             # the name, so aligning its left edge left the tiles out of line.
-            width, size = self._dock_width(), self._pixel_size()
-            height = size + (self._label_height() if self._label_text() else 0)
-            monitor = self.app.monitor_for((int(x + width / 2), int(y + size / 2)))
             step = max(4, int(round(SNAP_STEP * (getattr(monitor, "scale", 1.0) or 1.0))))
             cx, cy = layout_mod.snap_to_grid(int(x + width / 2), int(y + size / 2), monitor.rect, (step, step))
-            x, y = layout_mod.clamp_to_monitor((cx - width // 2, cy - size // 2, width, height), monitor.rect)
+            x, y = cx - width // 2, cy - size // 2
+        # Every drop is clamped to its screen, snapped or not: an offset stored
+        # outside the rect came back clamped on the next redraw, so the dock
+        # moved a few pixels by itself after the user placed it.
+        x, y = layout_mod.clamp_to_monitor((int(x), int(y), width, height), monitor.rect)
         self.window.geometry("+" + str(int(x)) + "+" + str(int(y)))
+        # The drop is what defines the dock's memory: which screen and where in it.
         self.folder.position = (int(x), int(y))
+        self.folder.monitor = monitor.name
+        self.folder.offset = (int(x) - monitor.rect[0], int(y) - monitor.rect[1])
         self.app.root.after(10, self._ensure_on_desktop)
         self.app.touch()
 

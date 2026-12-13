@@ -97,6 +97,24 @@ class MesaDockApp:
                 return monitor
         return self.primary_monitor()
 
+    def monitor_by_name(self, name: str):
+        """The connected monitor with this stored name, or None."""
+        if not name:
+            return None
+        for monitor in self.monitors():
+            if monitor.name == name:
+                return monitor
+        return None
+
+    def folder_monitor(self, folder: DockFolder):
+        """Monitor a dock belongs to: its remembered one, or where it now is."""
+        monitor = self.monitor_by_name(folder.monitor) if folder.monitor else None
+        if monitor is not None:
+            return monitor
+        if folder.position:
+            return self.monitor_for((int(folder.position[0]), int(folder.position[1])))
+        return self.primary_monitor()
+
     def icon_cell(self, monitor) -> tuple[int, int]:
         return desktop.icon_grid_cell(monitor)
 
@@ -238,7 +256,9 @@ class MesaDockApp:
 
     def _monitor_signature(self) -> tuple:
         try:
-            return tuple((m.rect, round(m.scale, 2)) for m in self.monitors())
+            # The name matters: a different display plugged into the same spot
+            # has the same rect and scale, and the docks must be re-evaluated.
+            return tuple((m.rect, round(m.scale, 2), m.name) for m in self.monitors())
         except Exception:
             return ()
 
@@ -352,8 +372,11 @@ class MesaDockApp:
         moved = 0
         for folder, (x, y) in zip(folders, spots):
             # Every stored dock gets its spot, even one whose window is missing,
-            # so the indexes never drift between the app and the CLI.
+            # so the indexes never drift between the app and the CLI. This is the
+            # explicit "put everything on the primary screen", memory included.
             folder.position = (int(x), int(y))
+            folder.monitor = monitor.name
+            folder.offset = (int(x) - monitor.rect[0], int(y) - monitor.rect[1])
             dock = self.docks.get(folder.id)
             if dock is not None:
                 dock.place_at(x, y)
@@ -391,6 +414,8 @@ class MesaDockApp:
             monitor.rect, (cell_w, cell_h), occupied,
             preferred=(monitor.rect[0], monitor.rect[1]), icon=size)
         folder.position = (int(x), int(y))
+        folder.monitor = monitor.name
+        folder.offset = (int(x) - monitor.rect[0], int(y) - monitor.rect[1])
         self.store.add_folder(folder)
         # No icon file is generated here: a new dock uses the built-in glyph for
         # its style, which follows the theme and the style the user picks later.
@@ -826,7 +851,7 @@ class MesaDockApp:
 
     def _dock_pixel_size(self, folder: DockFolder) -> int:
         """Side of a dock icon window in physical pixels for this monitor."""
-        monitor = self.monitor_for(tuple(folder.position)) if folder.position else self.primary_monitor()
+        monitor = self.folder_monitor(folder)
         scale = getattr(monitor, "scale", 1.0) or 1.0
         icon = folder.icon_size or self.store.settings.icon_size
         return int(max(48, min(160, round(icon * scale)))) + 12

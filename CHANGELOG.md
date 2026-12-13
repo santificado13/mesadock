@@ -7,6 +7,14 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
 ## [Não lançado]
 
 ### Adicionado
+- Cada dock agora lembra **em qual tela** está e a posição dentro dela (offset),
+  não só um pixel absoluto. Desconectar um segundo/terceiro monitor mostra a dock
+  na tela principal sem apagar a memória; ao reconectar, ela volta sozinha ao
+  mesmo lugar, mesmo que o arranjo tenha mudado. Um store antigo aprende a tela
+  a partir da posição absoluta assim que essa tela está conectada (não tenta
+  adivinhar em monitores duplicados).
+- `mesadock doctor --windows` mostra o monitor preferido e marca `(absent)`
+  quando a tela daquela dock não está conectada.
 - `mesadock quit` e `mesadock restart`: encerram ou reiniciam o app pelo caminho
   normal (salva tudo e fecha as janelas na thread do Tk), por mensagem na janela
   da bandeja e arquivo de reserva. Antes só restava o Gerenciador da Tarefas.
@@ -23,6 +31,10 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
   mudança de resolução/arranjo) ficavam vivos, porém invisíveis: o Gerenciador
   abria e nenhum dock aparecia. Agora uma posição fora de todos os monitores
   volta para a tela principal, uma tile ao lado da outra, e é salva assim.
+- Depois de mudar a resolução (ou o DPI) de uma tela, a posição lembrada passou
+  a ser limitada pela janela inteira, rótulo incluído: o nome não fica mais
+  pendurado fora da tela nem sob a barra de tarefas. O `doctor --windows` mostra
+  o mesmo ponto que o app usa.
 
 ### Alterado
 - As constantes do handshake entre processos (classe da bandeja, títulos e

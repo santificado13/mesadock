@@ -42,6 +42,7 @@ Built with Python, Tkinter and Pillow. No account, no telemetry, and no cloud: e
 - **Color, size and icon tint per dock,** and a single opacity for docks and panels.
 - **Custom icon per item:** "Change icon..." on right-click. Chrome and Edge web apps keep their own icon.
 - **Sharp at any scale:** DPI-aware per monitor (100 %, 125 %, 150 % and different monitors).
+- **Remembers each screen:** every dock stores its monitor and the offset inside it; if a display is unplugged the dock shows on the primary screen and returns by itself when the display comes back.
 
 **Shortcut safety**
 - **Copy mode (default):** the original shortcut stays on the desktop.

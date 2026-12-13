@@ -579,9 +579,9 @@ def test_search_window_finds_and_launches(home, tk_available, monkeypatch):
 
 
 def test_dock_saved_on_a_missing_monitor_comes_back_to_the_primary(home, tk_available):
-    """A second screen unplugged leaves saved negative positions. Restoring them
-    blindly kept the docks alive but invisible, and the app looked like it had
-    not opened at all."""
+    """A second screen unplugged leaves saved negative positions. The dock must
+    be visible on the primary screen, and the memory of the missing screen must
+    survive so it goes back when the screen returns."""
     from mesadock.core.models import DockFolder
     from mesadock.core.store import Store
     from mesadock.ui.app import MesaDockApp
@@ -594,10 +594,12 @@ def test_dock_saved_on_a_missing_monitor_comes_back_to_the_primary(home, tk_avai
     try:
         dock = app.docks[store.profiles[0].folders[0].id]
         left, top, width, height = app.primary_monitor().rect
-        x, y = dock.folder.position
+        x, y = dock.position()
         assert left <= x < left + width
         assert top <= y < top + height
-        assert dock.position() == (x, y)
+        assert store.profiles[0].folders[0].position == (-5000, -5000)
+        assert store.profiles[0].folders[0].monitor == ""
+        assert store.profiles[0].folders[0].offset is None
     finally:
         app.quit()
 
@@ -653,5 +655,168 @@ def test_renaming_a_dock_updates_the_window_title(home, tk_available):
         dock.refresh()
         app.root.update()
         assert dock.window.title() == ipc.DOCK_TITLE_PREFIX + "Renomeado"
+    finally:
+        app.quit()
+
+
+def _fake_monitor(handle, rect, work, primary, name):
+    from mesadock.win32.monitors import Monitor
+
+    return Monitor(handle, rect, work, 1.0, primary, name)
+
+
+def test_dock_returns_to_its_own_monitor_when_it_reappears(home, tk_available, monkeypatch):
+    """The whole point of Fase 2: unplug the third screen, the dock is visible on
+    the primary; plug it back, the dock is exactly where it was."""
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+    from mesadock.ui.app import MesaDockApp
+    from mesadock.win32 import monitors
+
+    primary = _fake_monitor(1, (0, 0, 1600, 900), (0, 0, 1600, 860), True, r"\\.\DISPLAY1")
+    second = _fake_monitor(2, (-1920, -1080, 1920, 1080), (-1920, -1080, 1920, 1040),
+                           False, r"\\.\DISPLAY2")
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="TV", position=(-1820, -980),
+                                            monitor=second.name, offset=(100, 100))]
+    store.save()
+    monkeypatch.setattr(monitors, "list_monitors", lambda: [primary, second])
+    app = MesaDockApp(store=store)
+    app.start(minimized=True)
+    try:
+        app.root.update()
+        folder = store.profiles[0].folders[0]
+        dock = app.docks[folder.id]
+        assert dock.position() == (-1820, -980)
+        assert (dock.window.winfo_rootx(), dock.window.winfo_rooty()) == (-1820, -980)
+
+        # Unplugged: visible on the primary, memory untouched.
+        monkeypatch.setattr(monitors, "list_monitors", lambda: [primary])
+        app.monitors(refresh=True)
+        dock.restore_position()
+        app.root.update()
+        left, top, width, height = primary.rect
+        x, y = dock.window.winfo_rootx(), dock.window.winfo_rooty()
+        assert left <= x < left + width and top <= y < top + height
+        assert (folder.monitor, folder.offset) == (second.name, (100, 100))
+
+        # Plugged back: same spot.
+        monkeypatch.setattr(monitors, "list_monitors", lambda: [primary, second])
+        app.monitors(refresh=True)
+        dock.restore_position()
+        app.root.update()
+        assert (dock.window.winfo_rootx(), dock.window.winfo_rooty()) == (-1820, -980)
+    finally:
+        app.quit()
+
+
+def test_old_store_learns_the_monitor_from_its_absolute_position(home, tk_available, monkeypatch):
+    """Stores written before Fase 2 have only position; the monitor is learned
+    so a later unplug does not lose the spot."""
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+    from mesadock.ui.app import MesaDockApp
+    from mesadock.win32 import monitors
+
+    primary = _fake_monitor(1, (0, 0, 1600, 900), (0, 0, 1600, 860), True, r"\\.\DISPLAY1")
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="Old", position=(120, 90))]
+    store.save()
+    monkeypatch.setattr(monitors, "list_monitors", lambda: [primary])
+    app = MesaDockApp(store=store)
+    app.start(minimized=True)
+    try:
+        folder = store.profiles[0].folders[0]
+        assert folder.monitor == primary.name
+        assert folder.offset == (120, 90)
+    finally:
+        app.quit()
+
+
+def test_old_store_learns_the_monitor_once_the_screen_is_back(home, tk_available, monkeypatch):
+    """A pre-Fase-2 store can boot with its screen unplugged: the association is
+    learned when that screen returns, not only by restarting with it connected."""
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+    from mesadock.ui.app import MesaDockApp
+    from mesadock.win32 import monitors
+
+    primary = _fake_monitor(1, (0, 0, 1600, 900), (0, 0, 1600, 860), True, r"\\.\DISPLAY1")
+    second = _fake_monitor(2, (-1920, -1080, 1920, 1080), (-1920, -1080, 1920, 1040),
+                           False, r"\\.\DISPLAY2")
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="Old", position=(-1820, -980))]
+    store.save()
+    monkeypatch.setattr(monitors, "list_monitors", lambda: [primary])
+    app = MesaDockApp(store=store)
+    app.start(minimized=True)
+    try:
+        app.root.update()
+        folder = store.profiles[0].folders[0]
+        dock = app.docks[folder.id]
+        # The saved screen is not here: no guessed memory, dock visible on the primary.
+        assert folder.monitor == ""
+        assert folder.offset is None
+        x, y = dock.position()
+        assert 0 <= x < 1600 and 0 <= y < 900
+
+        monkeypatch.setattr(monitors, "list_monitors", lambda: [primary, second])
+        app.monitors(refresh=True)
+        dock.restore_position()
+        app.root.update()
+        assert (folder.monitor, folder.offset) == (second.name, (100, 100))
+        assert dock.position() == (-1820, -980)
+    finally:
+        app.quit()
+
+
+def test_remembered_position_keeps_the_label_on_screen(home, tk_available, monkeypatch):
+    """Resolution drop: the whole window, label included, is pulled inside the
+    screen instead of leaving the name off the bottom edge."""
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+    from mesadock.ui.app import MesaDockApp
+    from mesadock.win32 import monitors
+
+    primary = _fake_monitor(1, (0, 0, 1600, 900), (0, 0, 1600, 860), True, r"\\.\DISPLAY1")
+    short_screen = _fake_monitor(2, (1600, 0, 800, 200), (1600, 0, 800, 200), False, r"\\.\DISPLAY2")
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="Long dock name", position=(1610, 150),
+                                            monitor=short_screen.name, offset=(10, 150))]
+    store.save()
+    monkeypatch.setattr(monitors, "list_monitors", lambda: [primary, short_screen])
+    app = MesaDockApp(store=store)
+    app.start(minimized=True)
+    try:
+        app.root.update()
+        folder = store.profiles[0].folders[0]
+        dock = app.docks[folder.id]
+        x, y = dock.position()
+        assert x >= 1600 and x + dock._dock_width() <= 2400
+        assert y >= 0 and y + dock._pixel_size() + dock._label_height() <= 200
+    finally:
+        app.quit()
+
+
+def test_duplicated_displays_do_not_guess_a_monitor(home, tk_available, monkeypatch):
+    """With Windows display cloning, the same pixel is on two screens; guessing
+    would send the dock to the wrong one after the clone is undone."""
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+    from mesadock.ui.app import MesaDockApp
+    from mesadock.win32 import monitors
+
+    left_screen = _fake_monitor(1, (0, 0, 1600, 900), (0, 0, 1600, 860), True, r"\\.\DISPLAY1")
+    clone = _fake_monitor(2, (0, 0, 1600, 900), (0, 0, 1600, 860), False, r"\\.\DISPLAY2")
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="Dup", position=(120, 90))]
+    store.save()
+    monkeypatch.setattr(monitors, "list_monitors", lambda: [left_screen, clone])
+    app = MesaDockApp(store=store)
+    app.start(minimized=True)
+    try:
+        folder = store.profiles[0].folders[0]
+        assert folder.monitor == ""
+        assert folder.offset is None
     finally:
         app.quit()

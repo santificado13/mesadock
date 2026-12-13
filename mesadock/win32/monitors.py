@@ -14,29 +14,39 @@ from .dpi import scale_for_monitor
 MONITOR_DEFAULTTONEAREST = 2
 
 if is_windows():
-    class MONITORINFO(ctypes.Structure):
+    class MONITORINFOEXW(ctypes.Structure):
+        """MONITORINFO plus the GDI device name (\\\\.\\DISPLAY1, ...).
+
+        The name is what MesaDock stores to remember which screen a dock belongs
+        to; the HMONITOR handle changes on every session and cannot be saved.
+        """
         _fields_ = [
             ("cbSize", wintypes.DWORD),
             ("rcMonitor", wintypes.RECT),
             ("rcWork", wintypes.RECT),
             ("dwFlags", wintypes.DWORD),
+            ("szDevice", wintypes.WCHAR * 32),
         ]
 
 
 class Monitor:
-    """One display: its bounds, work area (without taskbar) and DPI scale."""
+    """One display: bounds, work area, DPI scale and the stable display name."""
 
-    __slots__ = ("handle", "rect", "work", "scale", "primary")
+    __slots__ = ("handle", "rect", "work", "scale", "primary", "name")
 
-    def __init__(self, handle: int, rect: tuple[int, int, int, int], work: tuple[int, int, int, int], scale: float, primary: bool) -> None:
+    def __init__(self, handle: int, rect: tuple[int, int, int, int],
+                 work: tuple[int, int, int, int], scale: float, primary: bool,
+                 name: str = "") -> None:
         self.handle = handle
         self.rect = rect
         self.work = work
         self.scale = scale
         self.primary = primary
+        self.name = name
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
-        return f"Monitor(rect={self.rect}, work={self.work}, scale={self.scale:.2f}, primary={self.primary})"
+        return (f"Monitor(name={self.name!r}, rect={self.rect}, work={self.work}, "
+                f"scale={self.scale:.2f}, primary={self.primary})")
 
 
 def virtual_screen() -> tuple[int, int, int, int]:
@@ -70,8 +80,8 @@ def list_monitors() -> list[Monitor]:
         )
 
         def callback(hmonitor, hdc, rect_ptr, data):
-            info = MONITORINFO()
-            info.cbSize = ctypes.sizeof(MONITORINFO)
+            info = MONITORINFOEXW()
+            info.cbSize = ctypes.sizeof(MONITORINFOEXW)
             if user32.GetMonitorInfoW(hmonitor, ctypes.byref(info)):
                 mon = info.rcMonitor
                 work = info.rcWork
@@ -82,6 +92,7 @@ def list_monitors() -> list[Monitor]:
                         (work.left, work.top, work.right - work.left, work.bottom - work.top),
                         scale_for_monitor(int(hmonitor)),
                         bool(info.dwFlags & 1),
+                        info.szDevice,
                     )
                 )
             return True

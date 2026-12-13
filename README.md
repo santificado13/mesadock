@@ -42,6 +42,7 @@ Feito em Python com Tkinter e Pillow. Sem conta, sem telemetria e sem nuvem: tud
 - **Cor, tamanho e tingimento por dock,** e uma opacidade única para docks e painéis.
 - **Ícone próprio por item:** "Trocar ícone..." no clique direito. Apps da web do Chrome e do Edge mantêm o próprio ícone.
 - **Nítido em qualquer escala:** compatível com DPI por monitor (100 %, 125 %, 150 % e monitores diferentes).
+- **Lembra de cada tela:** cada dock guarda o monitor e a posição dentro dele; se um monitor for desconectado, o dock aparece na tela principal e volta sozinho ao lugar quando ele voltar.
 
 **Segurança dos seus atalhos**
 - **Modo cópia (padrão):** o atalho original continua na área de trabalho.

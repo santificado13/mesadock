@@ -59,11 +59,14 @@ def test_folder_item_operations():
 
 
 def test_folder_round_trip_preserves_position():
-    folder = DockFolder(name="Media", style="ring", position=(120, 340), icon="custom.png")
+    folder = DockFolder(name="Media", style="ring", position=(120, 340), icon="custom.png",
+                        monitor=r"\\.\DISPLAY2", offset=(30, 40))
     folder.add_item(DockItem(name="clip.mp4", kind="file"))
     restored = DockFolder.from_dict(folder.to_dict())
     assert restored.style == "ring"
     assert restored.position == (120, 340)
+    assert restored.monitor == r"\\.\DISPLAY2"
+    assert restored.offset == (30, 40)
     assert restored.items[0].name == "clip.mp4"
 
 

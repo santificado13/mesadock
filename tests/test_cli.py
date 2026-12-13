@@ -256,8 +256,14 @@ def test_reset_positions_offline_moves_the_saved_docks_on_screen(capsys, home, m
     code, out, _ = run(capsys, "reset-positions")
     assert code == 0
     assert "moved 3" in out
+    from mesadock.win32 import monitors
+
+    primary = monitors.primary_monitor()
     for folder in Store().load().folders:
         assert cli._on_a_monitor(*folder.position)
+        assert folder.monitor == primary.name
+        assert folder.offset == (folder.position[0] - primary.rect[0],
+                                 folder.position[1] - primary.rect[1])
 
 
 def test_doctor_windows_lists_saved_positions_when_the_app_is_off(capsys, home, monkeypatch):
@@ -330,3 +336,58 @@ def test_quit_reports_a_permission_problem_instead_of_an_impersonator(capsys, ho
     code, _out, err = run(capsys, "quit")
     assert code == 1
     assert "permission" in err
+
+
+def test_doctor_windows_clamps_a_remembered_offset_to_the_screen(capsys, home, monkeypatch):
+    """The app pulls the whole window inside the screen before showing it; doctor
+    must report that spot, not the raw offset as OFF SCREEN."""
+    from mesadock.win32 import monitors
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+    from mesadock.win32.monitors import Monitor
+
+    primary = Monitor(1, (0, 0, 1600, 900), (0, 0, 1600, 860), 1.0, True, r"\\.\DISPLAY1")
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="Long dock name", position=(0, 0),
+                                            monitor=primary.name, offset=(1590, 890))]
+    store.save()
+    monkeypatch.setattr(cli, "_instance_window", lambda: 0)
+    monkeypatch.setattr(monitors, "list_monitors", lambda: [primary])
+    code, out, _ = run(capsys, "doctor", "--windows")
+    assert code == 0
+    assert "OFF SCREEN" not in out
+    assert "(1590, 890)" not in out
+
+
+def test_doctor_windows_shows_the_memory_of_an_absent_screen(capsys, home, monkeypatch):
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="TV", position=(-5000, -5000),
+                                            monitor=r"\\.\DISPLAY9", offset=(100, 100))]
+    store.save()
+    monkeypatch.setattr(cli, "_instance_window", lambda: 0)
+    code, out, _ = run(capsys, "doctor", "--windows")
+    assert code == 0
+    assert "(absent)" in out
+    assert "OFF SCREEN" in out
+
+
+def test_doctor_windows_resolves_a_connected_dock_from_its_offset(capsys, home, monkeypatch):
+    from mesadock.win32 import monitors
+    from mesadock.core.models import DockFolder
+    from mesadock.core.store import Store
+    from mesadock.win32.monitors import Monitor
+
+    primary = Monitor(1, (0, 0, 1600, 900), (0, 0, 1600, 860), 1.0, True, r"\\.\DISPLAY1")
+    store = Store()
+    store.profiles[0].folders = [DockFolder(name="TV", position=(-5000, -5000),
+                                            monitor=primary.name, offset=(120, 90))]
+    store.save()
+    monkeypatch.setattr(cli, "_instance_window", lambda: 0)
+    monkeypatch.setattr(monitors, "list_monitors", lambda: [primary])
+    code, out, _ = run(capsys, "doctor", "--windows")
+    assert code == 0
+    assert "(120, 90)" in out
+    assert "OFF SCREEN" not in out

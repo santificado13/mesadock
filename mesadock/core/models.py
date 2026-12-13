@@ -72,7 +72,14 @@ class DockFolder(BaseModel):
     style: str = "ring"
     icon: str = ""
     items: List[DockItem] = Field(default_factory=list)
+    # Absolute last-known screen position (kept for older stores and reports).
     position: Optional[Tuple[int, int]] = None
+    # Display the user put the dock on (Monitor.name) and where inside it. This
+    # is the real memory: with offset, the dock returns to the same spot when a
+    # second/third screen is unplugged and plugged back, even if the arrangement
+    # moved in the meantime.
+    monitor: str = ""
+    offset: Optional[Tuple[int, int]] = None
     icon_size: int = 64
     show_labels: bool = True
     # Folder portal: when set, the items mirror this folder (see core.portal).
@@ -99,6 +106,9 @@ class DockFolder(BaseModel):
         self.icon_size = max(32, min(160, int(self.icon_size or 64)))
         if self.position is not None:
             self.position = (int(self.position[0]), int(self.position[1]))
+        if self.offset is not None:
+            self.offset = (int(self.offset[0]), int(self.offset[1]))
+        self.monitor = (self.monitor or "").strip()
         return self
 
     def add_item(self, item: DockItem) -> DockItem:

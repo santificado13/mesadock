@@ -82,6 +82,30 @@ def _monitor_label(x: int, y: int) -> str:
     return ""
 
 
+def _resolved_folder_position(folder, default_icon: int) -> tuple[int, int] | None:
+    """Where an offline dock would appear, honouring its per-monitor memory."""
+    if folder.monitor and folder.offset is not None:
+        for monitor in monitors.list_monitors():
+            if monitor.name == folder.monitor:
+                x = int(monitor.rect[0] + int(folder.offset[0]))
+                y = int(monitor.rect[1] + int(folder.offset[1]))
+                # The app clamps the whole window (label included) to the screen
+                # before showing it; report the same spot here, or doctor says
+                # OFF SCREEN where the app shows the dock.
+                from .ui.measure import ICON_PAD, folder_span
+
+                scale = getattr(monitor, "scale", 1.0) or 1.0
+                icon = folder.icon_size or default_icon
+                height = layout_mod.tile_size(icon, scale, ICON_PAD * 2)
+                if (folder.name or "").strip():
+                    height += int(22 * scale)
+                span = folder_span(folder, default_icon, monitor)
+                return layout_mod.clamp_to_monitor((x, y, span, height), monitor.rect)
+    if folder.position:
+        return int(folder.position[0]), int(folder.position[1])
+    return None
+
+
 def _dock_window_report(store: Store) -> tuple[list[dict], bool]:
     """Where each dock is, from the live windows when the app is running."""
     pid = probe.window_pid(_instance_window())
@@ -101,15 +125,24 @@ def _dock_window_report(store: Store) -> tuple[list[dict], bool]:
             })
         return report, True
     for folder in store.folders:
-        position = (int(folder.position[0]), int(folder.position[1])) if folder.position else None
+        resolved = _resolved_folder_position(folder, store.settings.icon_size)
+        connected = {monitor.name for monitor in monitors.list_monitors()}
+        preferred_missing = bool(folder.monitor) and folder.monitor not in connected
+        if preferred_missing:
+            where = _monitor_label(*resolved) if resolved else ""
+            monitor_label = (where + " + " if where else "") + folder.monitor + " (absent)"
+        else:
+            monitor_label = _monitor_label(*resolved) if resolved else ""
         report.append({
             "name": folder.name,
             "hwnd": None,
-            "position": list(position) if position else None,
+            "position": list(resolved) if resolved else None,
             "size": None,
             "visible": None,
-            "monitor": _monitor_label(*position) if position else "",
-            "on_screen": _on_a_monitor(*position) if position else False,
+            "monitor": monitor_label,
+            "on_screen": _on_a_monitor(*resolved) if resolved else False,
+            "preferred": folder.monitor,
+            "offset": list(folder.offset) if folder.offset else None,
         })
     return report, False
 
@@ -358,6 +391,8 @@ def cmd_reset_positions(_args: argparse.Namespace) -> int:
     spots = layout_mod.grid_positions(monitor.work, len(store.folders), span)
     for folder, (x, y) in zip(store.folders, spots):
         folder.position = (int(x), int(y))
+        folder.monitor = monitor.name
+        folder.offset = (int(x) - monitor.rect[0], int(y) - monitor.rect[1])
     store.save()
     print("moved %s dock(s) to the primary screen" % len(store.folders))
     return 0
