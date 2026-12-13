@@ -76,7 +76,8 @@ def find_window(class_name: str | None = None, title: str | None = None) -> int:
         return 0
     _declare()
     try:
-        return int(ctypes.windll.user32.FindWindowW(class_name, title))
+        # restype is HWND: a NULL handle comes back as None, not 0.
+        return int(ctypes.windll.user32.FindWindowW(class_name, title) or 0)
     except (AttributeError, OSError):
         return 0
 
@@ -176,8 +177,9 @@ def open_process(pid: int) -> int:
         return 0
     _declare()
     try:
+        # restype is HANDLE: access denied comes back as None, not 0.
         return int(ctypes.windll.kernel32.OpenProcess(
-            SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, False, pid))
+            SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, False, pid) or 0)
     except (AttributeError, OSError):
         return 0
 

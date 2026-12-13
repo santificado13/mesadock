@@ -31,6 +31,9 @@ def ensure_streams() -> None:
     if sys.stdout is not None and sys.stderr is not None:
         return
     try:
+        # A fresh data folder has no logs/ yet; without it the windowed build
+        # would fall back to devnull and silently lose the CLI's first output.
+        paths.logs_dir().mkdir(parents=True, exist_ok=True)
         stream = open(paths.log_file(), "a", encoding="utf-8", buffering=1)
     except OSError:
         stream = open(os.devnull, "w", encoding="utf-8")

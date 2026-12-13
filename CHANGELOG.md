@@ -7,6 +7,13 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
 ## [Não lançado]
 
 ### Adicionado
+- Teste de fumaça do executável empacotado (`tools/smoke_exe.py`) e job `smoke`
+  no CI: gera o exe, roda `doctor` e `doctor --windows`, abre a interface de
+  verdade e a fecha por `quit`, tudo num `MESADOCK_HOME` temporário. Pega módulo
+  ou asset faltando no pacote antes da release.
+- `ARCHITECTURE.md` (boot, handshake do CLI, dados, coordenadas por monitor,
+  threads e empacotamento) e `CONTRIBUTING.md` (ambiente, comandos, testes,
+  estilo, commits e dados pessoais).
 - Cada dock agora lembra **em qual tela** está e a posição dentro dela (offset),
   não só um pixel absoluto. Desconectar um segundo/terceiro monitor mostra a dock
   na tela principal sem apagar a memória; ao reconectar, ela volta sozinha ao
@@ -35,6 +42,11 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
   a ser limitada pela janela inteira, rótulo incluído: o nome não fica mais
   pendurado fora da tela nem sob a barra de tarefas. O `doctor --windows` mostra
   o mesmo ponto que o app usa.
+- `mesadock doctor --windows` não cai mais com traceback quando o MesaDock está
+  fechado: um handle nulo vindo do Windows agora vira 0 em vez de `None`.
+- A primeira execução pelo CLI numa pasta de dados nova cria `logs\` antes de
+  abrir o log; antes a saída ia para o vazio e o comando parecia não ter feito
+  nada.
 
 ### Alterado
 - As constantes do handshake entre processos (classe da bandeja, títulos e
@@ -44,7 +56,7 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
   vida, monitores, bandeja) com `app_docks`, `app_portals`, `app_desktop`,
   `app_panels` e `app_profiles`; `ui/manager.py` com `manager_docks` e
   `manager_settings`. Nenhum comportamento mudou.
-- O CI ganhou piso de cobertura de 68%, verificação de tipos (mypy) sobre
+- O CI ganhou piso de cobertura de 67%, verificação de tipos (mypy) sobre
   `core`, `win32` e linha de comando, e o ruff passou a cobrir também imports
   fora de ordem, armadilhas comuns e sintaxe moderna do Python 3.10.
 

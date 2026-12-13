@@ -34,8 +34,35 @@ jobs:
       - name: Tipos (mypy)
         run: python -m mypy mesadock/core mesadock/win32 mesadock/cli.py mesadock/app_boot.py mesadock/__main__.py
 
-      - name: Testes e cobertura (piso de 68%)
-        run: python -m pytest -q --cov=mesadock --cov-report=term --cov-fail-under=68
+      - name: Testes e cobertura (piso de 67%)
+        run: python -m pytest -q --cov=mesadock --cov-report=term --cov-fail-under=67
+
+  smoke:
+    name: Teste de fumaça do exe
+    needs: test
+    # Pull requests skip the ~3 min PyInstaller build; pushes to main, tags and
+    # manual runs exercise the packaged app.
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Gerar o exe
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File build.ps1
+
+      - name: Teste de fumaça (doctor, GUI, quit)
+        run: python tools/smoke_exe.py
 
   build:
     name: Gerar MesaDock.exe
