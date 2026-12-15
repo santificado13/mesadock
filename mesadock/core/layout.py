@@ -336,6 +336,18 @@ def tile_size(icon: float, scale: float = 1.0, pad: int = 16) -> int:
     return int(max(48, min(160, round(icon * factor)))) + int(pad)
 
 
+def badge_position(width: int, tile: int, badge_width: int, inset: int = 4,
+                   margin: int = 4) -> tuple[int, int]:
+    """Top-left of the item-count badge, on the icon's top-right corner.
+
+    The dock window is as wide as its name; anchoring the badge to the window
+    pushed it into the empty space beside the icon on long names. The icon is
+    centred in the window, so its right edge is ``width / 2 + tile / 2``.
+    """
+    x = int(width / 2 + tile / 2 - inset - margin - badge_width)
+    return max(0, x), inset + margin
+
+
 def dock_span(icon: float, name_width: int = 0, scale: float = 1.0, pad: int = 16) -> int:
     """Width the dock window really takes: the tile, or its label when wider.
 

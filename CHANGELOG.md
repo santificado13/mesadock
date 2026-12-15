@@ -38,6 +38,10 @@ Todas as mudanças relevantes do MesaDock. Formato inspirado em
   (guardando a anterior até a nova abrir), reabre e lista os docks.
 
 ### Corrigido
+- O selo com o número de itens agora fica sempre no canto do **ícone**. Antes
+  ele era posicionado no canto da janela inteira, que cresce com o nome: em
+  docks de nome longo (como `SISTEMA_ENERGIA_SOLAR`) o número flutuava no vazio
+  ao lado da pasta.
 - Soltar arquivos sobre uma dock não fazia nada: o `DropWatcher` zerava o alvo
   antes de checar a soltura, então o ramo que lê a área de transferência e
   adiciona os arquivos nunca rodava. Agora o alvo é lido no instante da soltura

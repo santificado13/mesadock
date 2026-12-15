@@ -348,3 +348,16 @@ def test_dock_span_uses_the_tile_until_the_label_is_wider():
     wide = layout.dock_span(88, 400, 1.5, 16)
     assert wide == int(tile * 2.8)
     assert layout.dock_span(88, 300, 1.5, 16) == 300 + 22
+
+
+def test_badge_sits_on_the_icon_when_the_window_is_only_the_tile():
+    assert layout.badge_position(112, 112, 30, 4, 4) == (112 - 8 - 30, 8)
+
+
+def test_badge_stays_on_the_icon_when_a_long_name_widens_the_window():
+    width, tile, badge = 280, 112, 30
+    x, y = layout.badge_position(width, tile, badge, 4, 4)
+    tile_right = width / 2 + tile / 2
+    assert x + badge <= tile_right
+    assert x == tile_right - 8 - badge
+    assert y == 8

@@ -408,7 +408,11 @@ class DockWindow:
         if count:
             badge = self._badge_image(count, size)
             inset = ICON_PAD // 2
-            image.alpha_composite(badge, (max(0, int(width - inset - 4 - badge.width)), inset + 4))
+            # Anchored to the icon, not to the window: the window grows with the
+            # name, and using its right edge pushed the badge into the empty
+            # space beside the tile on docks with long names.
+            badge_x, badge_y = layout_mod.badge_position(width, size, badge.width, inset)
+            image.alpha_composite(badge, (badge_x, badge_y))
 
         if label:
             face = self._label_face()
