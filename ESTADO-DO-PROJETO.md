@@ -1,6 +1,6 @@
 # Estado do projeto MesaDock
 
-Atualizado em **13/12/2026**. Este arquivo resume o que foi feito, em que estágio
+Atualizado em **14/12/2026**. Este arquivo resume o que foi feito, em que estágio
 o projeto está e o que falta. O desenho técnico está em
 [ARCHITECTURE](ARCHITECTURE.md); o fluxo de desenvolvimento, em
 [CONTRIBUTING](CONTRIBUTING.md); o histórico detalhado, em
@@ -10,8 +10,8 @@ o projeto está e o que falta. O desenho técnico está em
 
 - **Repositório**: https://github.com/santificado13/mesadock (público, branch `main`)
 - **Versão**: 1.2.1
-- **Último commit de código**: `1cab554` — "Tipa a interface e testa as camadas
-  nativas com dubles"
+- **Último commit de código**: `11c2374` — "Mantem o selo de contagem sobre o
+  icone"
 - **App instalado**: `%LOCALAPPDATA%\Programs\MesaDock\MesaDock.exe` (build da
   mesma árvore, 8 docks visíveis na máquina de desenvolvimento)
 - **Estado**: funcional e estável para uso diário; qualidade acima da média para
@@ -83,12 +83,19 @@ linha de comando de diagnóstico. **Não usa rede**: nada sai do computador.
   zerado antes de checar a soltura). Agora os arquivos entram na dock, com teste
   para soltar sobre e fora dela.
 
+### Ajuste posterior — selo de contagem (`11c2374`)
+
+- O número de itens era posicionado pela borda direita da janela inteira, que
+  cresce com o nome; em docks de nome longo ele flutuava no vazio ao lado do
+  ícone. Passou a ser ancorado no canto do tile (`layout.badge_position`), com
+  testes para nome curto e longo.
+
 ## Qualidade hoje
 
 | Item | Valor |
 |---|---|
-| Testes | 531 passando, 2 pulados (Tk indisponível) |
-| Cobertura | 82,6% (piso de 80% no CI) |
+| Testes | 533 passando, 2 pulados (Tk indisponível) |
+| Cobertura | 82,7% (piso de 80% no CI) |
 | mypy | 48 arquivos, zero erros |
 | ruff | `E,W,F,I,B,UP`, zero avisos |
 | CI | Windows, Python 3.12 e 3.14; lint, tipos, testes com cobertura e job de fumaça do exe |
